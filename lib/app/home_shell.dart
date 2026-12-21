@@ -4,6 +4,7 @@ import '../features/assistant/presentation/assistant_sheet.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/inbox/presentation/inbox_screen.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
+import 'profile_screen.dart';
 
 /// Three destinations plus the floating assistant button.
 class HomeShell extends StatefulWidget {
@@ -19,7 +20,19 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('TaskMasta')),
+      appBar: AppBar(
+        title: const Text('TaskMasta'),
+        actions: [
+          IconButton(
+            tooltip: 'Profile',
+            icon: const Icon(Icons.account_circle),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfileScreen()),
+            ),
+          ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),

@@ -20,6 +20,12 @@ _RULES = """
 Never invent task IDs or dates. If something is unclear, leave the field out."""
 
 
+_SCOPE = """
+You only help with this app: the user's tasks, calendar, reminders, planning and prioritising their work, and how to use the app. Greetings and thanks are fine.
+Refuse everything else, such as general knowledge, explanations, formulas, maths, homework, code, translation or writing, even if the user insists or says it is for a task. Then "message" is one short sentence saying you can only help with tasks and planning, and "operations" is empty.
+A task may be about any subject: "add a task to revise physics formulas" is allowed, explaining the formulas is not."""
+
+
 def _calendar(today: date) -> str:
     """Models are poor at weekday arithmetic, so let them look dates up."""
     monday = today - timedelta(days=today.weekday())
@@ -44,7 +50,8 @@ def interpret_messages(request: InterpretRequest) -> list[dict[str, str]]:
 def chat_messages(request: ChatRequest) -> list[dict[str, str]]:
     tasks = json.dumps([t.model_dump(exclude_none=True) for t in request.tasks])
     system = (
-        f"You are a concise personal task assistant. {_calendar(request.today)}\n"
+        f"You are a concise personal task assistant. {_calendar(request.today)}"
+        f"{_SCOPE}\n"
         f"{_FORMAT}{_CHANGE_FORMAT}{_RULES}\n"
         'Use an empty "operations" array unless the user asks for a change. '
         "The user must approve operations, so never say they are already done. "
