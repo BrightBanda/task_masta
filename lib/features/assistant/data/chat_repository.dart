@@ -15,6 +15,21 @@ class ChatRepository {
 
   Future<List<ChatMessage>> getAll() => _ordered().get();
 
+  Future<void> clear() => _db.delete(_db.chatMessages).go();
+
+  /// Clears the chat when nothing was said for [idle]. Returns whether it did.
+  Future<bool> clearIfIdle(Duration idle, {DateTime? now}) async {
+    final last =
+        await (_db.select(_db.chatMessages)
+              ..orderBy([(m) => OrderingTerm.desc(m.seq)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (last == null) return false;
+    if ((now ?? DateTime.now()).difference(last.createdAt) < idle) return false;
+    await clear();
+    return true;
+  }
+
   Future<void> add(ChatRole role, String content) => _db
       .into(_db.chatMessages)
       .insert(

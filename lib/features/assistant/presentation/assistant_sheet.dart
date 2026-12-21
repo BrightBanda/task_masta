@@ -31,6 +31,15 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
   bool _isListening = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Opening the chat after a long break starts it fresh.
+    Future.microtask(
+      () => ref.read(assistantControllerProvider.notifier).expireChat(),
+    );
+  }
+
+  @override
   void dispose() {
     _input.dispose();
     super.dispose();
@@ -59,7 +68,8 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
 
     setState(() => _isListening = true);
     _speech.listen(
-      onResult: (result) => setState(() => _input.text = result.recognizedWords),
+      onResult: (result) =>
+          setState(() => _input.text = result.recognizedWords),
       listenOptions: stt.SpeechListenOptions(
         listenFor: const Duration(seconds: 30),
         pauseFor: const Duration(seconds: 3),
@@ -75,14 +85,14 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
 
     final controller = ref.read(assistantControllerProvider.notifier);
 
-    // Huge prompts are offered background processing with the Kilo model.
+    // Huge prompts are offered background processing by a separate worker.
     if (text.length >= AssistantController.hugePromptThreshold) {
       final background = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Process in background?'),
           content: const Text(
-            'This is a long prompt. Processing it with Kilo (free, slower) '
+            'This is a long prompt. Processing it with a separate AI worker '
             'in the background so you can keep using the app. '
             'A summary will appear in your Inbox when done.',
           ),
@@ -113,7 +123,7 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     controller.send(text);
   }
 
-  /// Sends a huge prompt to Kilo in the background, then files the summary in the Inbox.
+  /// Sends a huge prompt to the worker in the background, then files the summary in the Inbox.
   Future<void> _processBackground(
     AssistantController controller,
     String text,
@@ -135,9 +145,11 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     final summary = reply.message.isNotEmpty
         ? reply.message
         : 'Background processing complete: ${reply.operations.length} change(s) proposed.';
-    await ref.read(inboxRepositoryProvider).add(
-      'Background AI summary: $summary\n\nPrompt: ${text.length > 100 ? '${text.substring(0, 100)}…' : text}',
-    );
+    await ref
+        .read(inboxRepositoryProvider)
+        .add(
+          'Background AI summary: $summary\n\nPrompt: ${text.length > 100 ? '${text.substring(0, 100)}…' : text}',
+        );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -243,9 +255,22 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ScreenHeader(
-            'AI Assistant',
-            'Ask about your tasks, or tell me what to change.',
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: ScreenHeader(
+                  'AI Assistant',
+                  'Ask about your tasks, or tell me what to change.',
+                ),
+              ),
+              if (messages.isNotEmpty)
+                TextButton.icon(
+                  onPressed: state.busy ? null : controller.clearChat,
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  label: const Text('Clear'),
+                ),
+            ],
           ),
           const Divider(),
           Expanded(

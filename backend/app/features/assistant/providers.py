@@ -7,7 +7,7 @@ from ...core.config import Settings
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-KILO_URL = "https://api.kilo.ai/api/gateway"
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
 
 # Spreads requests over the Groq keys instead of always starting with the first.
 _turn = count()
@@ -19,6 +19,8 @@ class Target:
     url: str
     model: str
     key: str = field(repr=False)
+    # Cloudflare's Llama writes worse JSON when forced into JSON mode.
+    json_mode: bool = True
 
 
 def targets(settings: Settings) -> list[Target]:
@@ -32,15 +34,15 @@ def targets(settings: Settings) -> list[Target]:
     gemini = settings.gemini_api_key.get_secret_value()
     if gemini:
         result.append(Target("gemini", GEMINI_URL, settings.gemini_model, gemini))
-    kilo = settings.kilo_api_key.get_secret_value()
-    if kilo:
-        result.append(Target("kilo", KILO_URL, settings.kilo_model, kilo))
+    cloudflare = cloudflare_target(settings)
+    if cloudflare:
+        result.append(cloudflare)
     return result
 
 
-def kilo_target(settings: Settings) -> Target | None:
-    """Return the Kilo target if configured, else None."""
-    kilo = settings.kilo_api_key.get_secret_value()
-    if kilo:
-        return Target("kilo", KILO_URL, settings.kilo_model, kilo)
-    return None
+def cloudflare_target(settings: Settings) -> Target | None:
+    token = settings.cloudflare_api_token.get_secret_value()
+    if not (token and settings.cloudflare_account_id):
+        return None
+    url = CLOUDFLARE_URL.format(account=settings.cloudflare_account_id)
+    return Target("cloudflare", url, settings.cloudflare_model, token, json_mode=False)

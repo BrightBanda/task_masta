@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/assistant/application/assistant_controller.dart';
 import '../features/assistant/presentation/assistant_sheet.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/inbox/presentation/inbox_screen.dart';
+import '../features/tasks/application/widget_sync.dart';
+import '../features/tasks/presentation/task_editor.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
 import 'profile_screen.dart';
 
@@ -18,6 +21,9 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell>
     with SingleTickerProviderStateMixin {
+  /// Talks to MainActivity, which knows if the widget's + button was tapped.
+  static const _widgetChannel = MethodChannel('task_masta/widget');
+
   int _index = 0;
   late final AnimationController _spinController;
 
@@ -28,6 +34,25 @@ class _HomeShellState extends ConsumerState<HomeShell>
       vsync: this,
       duration: const Duration(seconds: 1),
     );
+    // + tapped while the app is open.
+    _widgetChannel.setMethodCallHandler((call) async {
+      if (call.method == 'widgetAddTask' && mounted) openTaskEditor(context);
+    });
+    // + tapped while the app was closed.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _openIfLaunchedByWidget(),
+    );
+  }
+
+  Future<void> _openIfLaunchedByWidget() async {
+    try {
+      final launched = await _widgetChannel.invokeMethod<bool>(
+        'consumeAddTask',
+      );
+      if (launched == true && mounted) openTaskEditor(context);
+    } on MissingPluginException {
+      // Not running on Android.
+    }
   }
 
   @override
@@ -39,6 +64,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     final assistant = ref.watch(assistantControllerProvider);
+    ref.watch(widgetSyncProvider);
 
     // Spin the floating button while a background job is running.
     if (assistant.backgroundBusy && !_spinController.isAnimating) {

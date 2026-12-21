@@ -4,11 +4,18 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings, get_settings
 from app.features.assistant.router import get_client
+from app.features.assistant.service import _PROPOSAL_CACHE
 from app.main import app
 
 
 def reply(content: str) -> httpx.Response:
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    """Identical requests are cached; keep tests from sharing answers."""
+    _PROPOSAL_CACHE.clear()
 
 
 @pytest.fixture
@@ -20,7 +27,7 @@ def api():
         transport = httpx.MockTransport(lambda request: queue.pop(0))
         app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(transport=transport)
         app.dependency_overrides[get_settings] = lambda: Settings(
-            _env_file=None, groq_api_keys="test", gemini_api_key="", kilo_api_key="", api_token=token
+            _env_file=None, groq_api_keys="test", gemini_api_key="", api_token=token
         )
         return TestClient(app)
 
@@ -81,7 +88,7 @@ def test_unapproved_models_are_refused():
 
 
 @pytest.mark.parametrize("status", [401, 429, 503])
-def test_tries_groq_keys_then_gemini_then_kilo(status):
+def test_tries_groq_keys_then_gemini_then_cloudflare(status):
     seen = []
 
     def handle(request):
@@ -89,7 +96,12 @@ def test_tries_groq_keys_then_gemini_then_kilo(status):
         return reply(CREATE) if len(seen) == 4 else httpx.Response(status)
 
     settings = Settings(
-        _env_file=None, groq_api_keys="one, two", gemini_api_key="g", kilo_api_key="k", api_token=""
+        _env_file=None,
+        groq_api_keys="one, two",
+        gemini_api_key="g",
+        cloudflare_api_token="c",
+        cloudflare_account_id="acct",
+        api_token="",
     )
     app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(handle)
@@ -102,7 +114,7 @@ def test_tries_groq_keys_then_gemini_then_kilo(status):
     assert {key for _, key in seen[:2]} == {"Bearer one", "Bearer two"}
     assert seen[2:] == [
         ("generativelanguage.googleapis.com", "Bearer g"),
-        ("api.kilo.ai", "Bearer k"),
+        ("api.cloudflare.com", "Bearer c"),
     ]
 
 
@@ -118,3 +130,35 @@ def test_a_note_cannot_delete(api):
     ops = '{"operations":[{"type":"delete_all_tasks"}]}'
     response = api(reply(ops)).post("/api/v1/assistant/interpret", json=NOTE)
     assert response.json()["operations"] == []
+
+
+def test_background_uses_only_cloudflare():
+    seen = []
+
+    def handle(request):
+        seen.append((request.url.host, request.url.path))
+        return reply(CREATE)
+
+    settings = Settings(
+        _env_file=None,
+        groq_api_keys="one",
+        gemini_api_key="g",
+        cloudflare_api_token="c",
+        cloudflare_account_id="acct",
+        api_token="",
+    )
+    app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(handle)
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        body = {"message": "background note", "today": "2026-12-21"}
+        assert TestClient(app).post("/api/v1/assistant/background", json=body).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+    assert seen == [("api.cloudflare.com", "/client/v4/accounts/acct/ai/v1/chat/completions")]
+
+
+def test_background_needs_cloudflare(api):
+    body = {"message": "x", "today": "2026-12-21"}
+    assert api().post("/api/v1/assistant/background", json=body).status_code == 502

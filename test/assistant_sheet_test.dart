@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:task_masta/app/app.dart';
 import 'package:task_masta/core/database/app_database.dart';
 import 'package:task_masta/features/assistant/data/assistant_api.dart';
+import 'package:task_masta/features/assistant/data/chat_repository.dart';
+import 'package:task_masta/features/assistant/data/chat_table.dart';
 import 'package:task_masta/features/tasks/data/task_repository.dart';
 import 'package:task_masta/features/tasks/domain/task_draft.dart';
 
@@ -79,6 +81,64 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await settle();
     expect(await count(), 0);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(db.close);
+  });
+
+  test('an idle chat is forgotten after 30 minutes', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final chat = ChatRepository(db);
+    const idle = Duration(minutes: 30);
+    await chat.add(ChatRole.user, 'hello');
+
+    final soon = DateTime.now().add(const Duration(minutes: 29));
+    expect(await chat.clearIfIdle(idle, now: soon), isFalse);
+    expect(await chat.getAll(), hasLength(1));
+
+    final later = DateTime.now().add(const Duration(minutes: 31));
+    expect(await chat.clearIfIdle(idle, now: later), isTrue);
+    expect(await chat.getAll(), isEmpty);
+    expect(await chat.clearIfIdle(idle, now: later), isFalse);
+    await db.close();
+  });
+
+  testWidgets('the Clear button empties the chat', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      await ChatRepository(db).add(ChatRole.user, 'an old question');
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const TaskMastaApp(),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.byTooltip('AI assistant'));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('an old question'), findsOneWidget);
+    await tester.tap(find.text('Clear'));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('an old question'), findsNothing);
+    expect(find.text('No conversation yet.'), findsOneWidget);
+    expect(find.text('Clear'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

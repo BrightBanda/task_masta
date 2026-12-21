@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
@@ -18,7 +20,12 @@ final chatMessagesProvider = StreamProvider<List<ChatMessage>>(
 );
 
 class AssistantState {
-  const AssistantState({this.busy = false, this.backgroundBusy = false, this.error, this.proposal});
+  const AssistantState({
+    this.busy = false,
+    this.backgroundBusy = false,
+    this.error,
+    this.proposal,
+  });
 
   final bool busy;
   final bool backgroundBusy;
@@ -43,8 +50,32 @@ class AssistantState {
 }
 
 class AssistantController extends Notifier<AssistantState> {
+  /// A conversation left alone this long is forgotten.
+  static const chatIdleLimit = Duration(minutes: 30);
+
   @override
-  AssistantState build() => const AssistantState();
+  AssistantState build() {
+    final timer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => expireChat(),
+    );
+    ref.onDispose(timer.cancel);
+    // After build, because it reads the state.
+    Future.microtask(expireChat);
+    return const AssistantState();
+  }
+
+  /// Forgets an idle conversation, unless something is still in progress.
+  Future<void> expireChat() async {
+    if (state.busy || state.proposal != null) return;
+    await _chat.clearIfIdle(chatIdleLimit);
+  }
+
+  Future<void> clearChat() async {
+    if (state.busy) return;
+    state = const AssistantState();
+    await _chat.clear();
+  }
 
   ChatRepository get _chat => ref.read(chatRepositoryProvider);
 
@@ -74,6 +105,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     state = const AssistantState(busy: true);
     try {
+      await _chat.clearIfIdle(chatIdleLimit);
       final history = await _chat.getAll();
       await _chat.add(ChatRole.user, trimmed);
       final all = await ref.read(taskRepositoryProvider).getAll();
@@ -103,7 +135,7 @@ class AssistantController extends Notifier<AssistantState> {
   /// Threshold above which a prompt is considered "huge" and offered background processing.
   static const int hugePromptThreshold = 300;
 
-  /// Sends a huge prompt to the Kilo model in the background.
+  /// Sends a huge prompt to the Cloudflare worker in the background.
   /// Returns the proposal, or null on failure.
   Future<Proposal?> sendBackground(String text) async {
     final trimmed = text.trim();
@@ -111,6 +143,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     state = state.copyWith(busy: true, backgroundBusy: true);
     try {
+      await _chat.clearIfIdle(chatIdleLimit);
       final history = await _chat.getAll();
       await _chat.add(ChatRole.user, trimmed);
       final all = await ref.read(taskRepositoryProvider).getAll();
