@@ -85,6 +85,42 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
+  /// Threshold above which a prompt is considered "huge" and offered background processing.
+  static const int hugePromptThreshold = 300;
+
+  /// Sends a huge prompt to the Kilo model in the background.
+  /// Returns the proposal, or null on failure.
+  Future<Proposal?> sendBackground(String text) async {
+    final trimmed = text.trim();
+    if (state.busy || trimmed.isEmpty) return null;
+
+    state = const AssistantState(busy: true);
+    try {
+      final history = await _chat.getAll();
+      await _chat.add(ChatRole.user, trimmed);
+      final all = await ref.read(taskRepositoryProvider).getAll();
+      final tasks = all
+          .where((t) => t.status != TaskStatus.completed)
+          .take(50)
+          .toList();
+      final reply = await ref
+          .read(assistantApiProvider)
+          .background(
+            trimmed,
+            tasks: tasks,
+            history: history.length > 6
+                ? history.sublist(history.length - 6)
+                : history,
+          );
+      return reply;
+    } catch (e) {
+      state = AssistantState(error: '$e');
+      return null;
+    } finally {
+      state = const AssistantState(busy: false);
+    }
+  }
+
   Future<void> apply() async {
     final proposal = state.proposal;
     if (proposal == null || state.busy) return;

@@ -35,26 +35,53 @@ class AssistantApi {
     String message, {
     required List<Task> tasks,
     required List<ChatMessage> history,
-  }) => _post('chat', {
-    'message': message,
-    'history': [
-      for (final m in history) {'role': m.role.name, 'content': m.content},
-    ],
-    'tasks': [
-      for (final t in tasks)
-        {
-          'id': t.id,
-          'title': t.title,
-          'status': t.status.name,
-          'priority': t.priority.name,
-          'category': t.category,
-          'dueDate': t.dueDate,
-          'scheduledAt': t.scheduledAt == null
-              ? null
-              : DateFormat("yyyy-MM-dd'T'HH:mm").format(t.scheduledAt!),
-        },
-    ],
-  });
+  }) =>
+      _post('chat', {
+        'message': message,
+        'history': [
+          for (final m in history) {'role': m.role.name, 'content': m.content},
+        ],
+        'tasks': [
+          for (final t in tasks)
+            {
+              'id': t.id,
+              'title': t.title,
+              'status': t.status.name,
+              'priority': t.priority.name,
+              'category': t.category,
+              'dueDate': t.dueDate,
+              'scheduledAt': t.scheduledAt == null
+                  ? null
+                  : DateFormat("yyyy-MM-dd'T'HH:mm").format(t.scheduledAt!),
+            },
+        ],
+      });
+
+  Future<Proposal> background(
+    String message, {
+    required List<Task> tasks,
+    required List<ChatMessage> history,
+  }) =>
+      _post('background', {
+        'message': message,
+        'history': [
+          for (final m in history) {'role': m.role.name, 'content': m.content},
+        ],
+        'tasks': [
+          for (final t in tasks)
+            {
+              'id': t.id,
+              'title': t.title,
+              'status': t.status.name,
+              'priority': t.priority.name,
+              'category': t.category,
+              'dueDate': t.dueDate,
+              'scheduledAt': t.scheduledAt == null
+                  ? null
+                  : DateFormat("yyyy-MM-dd'T'HH:mm").format(t.scheduledAt!),
+            },
+        ],
+      });
 
   Future<Proposal> _post(String path, Map<String, Object?> body) async {
     final http.Response response;

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/widgets/common.dart';
+import '../../inbox/application/inbox_providers.dart';
 import '../../tasks/application/task_providers.dart';
 import '../application/assistant_controller.dart';
 import '../data/chat_table.dart';
@@ -67,11 +68,84 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     );
   }
 
-  void _send() {
+  Future<void> _send() async {
     if (ref.read(assistantControllerProvider).busy) return;
-    final text = _input.text;
+    final text = _input.text.trim();
+    if (text.isEmpty) return;
+
+    final controller = ref.read(assistantControllerProvider.notifier);
+
+    // Huge prompts are offered background processing with the Kilo model.
+    if (text.length >= AssistantController.hugePromptThreshold) {
+      final background = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Process in background?'),
+          content: const Text(
+            'This is a long prompt. Processing it with Kilo (free, slower) '
+            'in the background so you can keep using the app. '
+            'A summary will appear in your Inbox when done.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Send normally'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Background'),
+            ),
+          ],
+        ),
+      );
+      if (background == true && mounted) {
+        _input.clear();
+        await _processBackground(controller, text);
+        return;
+      }
+      if (!mounted) return;
+      _input.clear();
+      controller.send(text);
+      return;
+    }
+
     _input.clear();
-    ref.read(assistantControllerProvider.notifier).send(text);
+    controller.send(text);
+  }
+
+  /// Sends a huge prompt to Kilo in the background, then files the summary in the Inbox.
+  Future<void> _processBackground(
+    AssistantController controller,
+    String text,
+  ) async {
+    final reply = await controller.sendBackground(text);
+    if (!mounted) return;
+
+    if (reply == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Background processing failed. Try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    // File the summary in the Inbox so the user can review it later.
+    final summary = reply.message.isNotEmpty
+        ? reply.message
+        : 'Background processing complete: ${reply.operations.length} change(s) proposed.';
+    await ref.read(inboxRepositoryProvider).add(
+      'Background AI summary: $summary\n\nPrompt: ${text.length > 100 ? '${text.substring(0, 100)}…' : text}',
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Background processing done — check your Inbox.'),
+        duration: Duration(seconds: 4),
+      ),
+    );
   }
 
   /// A suggestion only fills the box, so it can be changed before sending.

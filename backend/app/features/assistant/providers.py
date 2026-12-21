@@ -36,3 +36,11 @@ def targets(settings: Settings) -> list[Target]:
     if kilo:
         result.append(Target("kilo", KILO_URL, settings.kilo_model, kilo))
     return result
+
+
+def kilo_target(settings: Settings) -> Target | None:
+    """Return the Kilo target if configured, else None."""
+    kilo = settings.kilo_api_key.get_secret_value()
+    if kilo:
+        return Target("kilo", KILO_URL, settings.kilo_model, kilo)
+    return None
