@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/widgets/common.dart';
 import '../../tasks/application/task_providers.dart';
@@ -25,11 +26,45 @@ class _AssistantChat extends ConsumerStatefulWidget {
 
 class _AssistantChatState extends ConsumerState<_AssistantChat> {
   final _input = TextEditingController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _isListening = false;
 
   @override
   void dispose() {
     _input.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleListening() async {
+    if (_isListening) {
+      await _speech.stop();
+      setState(() => _isListening = false);
+      return;
+    }
+
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if (status == 'done' || status == 'notPermanent') {
+          setState(() => _isListening = false);
+        }
+      },
+      onError: (error) {
+        setState(() => _isListening = false);
+      },
+    );
+    if (!available) {
+      return;
+    }
+
+    setState(() => _isListening = true);
+    _speech.listen(
+      onResult: (result) => setState(() => _input.text = result.recognizedWords),
+      listenOptions: stt.SpeechListenOptions(
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+      ),
+    );
   }
 
   void _send() {
@@ -154,8 +189,19 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Ask about your tasks…',
+                    suffixIcon: _isListening
+                        ? IconButton(
+                            tooltip: 'Stop listening',
+                            onPressed: _toggleListening,
+                            icon: const Icon(Icons.mic_off, color: Colors.red),
+                          )
+                        : IconButton(
+                            tooltip: 'Speak',
+                            onPressed: state.busy ? null : _toggleListening,
+                            icon: const Icon(Icons.mic),
+                          ),
                   ),
                 ),
               ),
