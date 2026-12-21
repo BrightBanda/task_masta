@@ -1,15 +1,19 @@
 import logging
+from time import monotonic
 
 import httpx
 from pydantic import ValidationError
 
 from ...core.config import Settings
+from .providers import targets
 from .schemas import CreateTask, Proposal
 
 log = logging.getLogger(__name__)
 
-# Free gateway models sometimes return the wrong shape.
-ATTEMPTS = 3
+# How many badly shaped replies to accept before giving up.
+BAD_REPLIES = 3
+# Stop starting new attempts after this long.
+DEADLINE_SECONDS = 90
 
 
 class AssistantError(Exception):
@@ -33,35 +37,45 @@ async def request_proposal(
     messages: list[dict[str, str]],
     known_ids: set[str] = frozenset(),
 ) -> Proposal:
-    key = settings.kilo_api_key.get_secret_value()
-    if not key:
-        raise AssistantError("The server has no AI key. Set KILO_API_KEY in backend/.env.")
+    queue = targets(settings)
+    if not queue:
+        raise AssistantError("The server has no AI key. Set GROQ_API_KEYS in backend/.env.")
 
-    for attempt in range(1, ATTEMPTS + 1):
+    deadline = monotonic() + DEADLINE_SECONDS
+    bad_replies = 0
+    busy = False
+    while queue and bad_replies < BAD_REPLIES and monotonic() < deadline:
+        target = queue.pop(0)
         try:
             response = await client.post(
-                f"{settings.ai_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {key}"},
+                f"{target.url}/chat/completions",
+                headers={"Authorization": f"Bearer {target.key}"},
                 json={
-                    "model": settings.ai_model,
+                    "model": target.model,
                     "messages": messages,
                     "temperature": 0.2,
                     "response_format": {"type": "json_object"},
                 },
             )
         except httpx.HTTPError as error:
-            raise AssistantError("The AI service did not respond. Try again.") from error
-        if response.status_code == 429:
-            raise AssistantError("The AI service is busy. Try again in a minute.")
+            log.warning("%s did not respond (%s)", target.name, type(error).__name__)
+            continue
         if response.is_error:
-            log.warning("AI gateway returned %s", response.status_code)
-            raise AssistantError(f"The AI service failed ({response.status_code}).")
+            busy = busy or response.status_code == 429
+            log.warning("%s returned %s", target.name, response.status_code)
+            continue
 
         try:
             content = response.json()["choices"][0]["message"]["content"]
             return parse_proposal(content, known_ids)
         except (ValueError, ValidationError, KeyError, IndexError, TypeError, AttributeError):
             # Do not log the content: it can hold private task data.
-            log.warning("Unusable AI reply (attempt %s of %s)", attempt, ATTEMPTS)
+            bad_replies += 1
+            log.warning("Unusable reply from %s", target.name)
+            queue.append(target)  # try it again after the others
 
-    raise AssistantError("The AI reply was not usable. Try again.")
+    if bad_replies:
+        raise AssistantError("The AI reply was not usable. Try again.")
+    if busy:
+        raise AssistantError("The AI service is busy. Try again in a minute.")
+    raise AssistantError("The AI service is unavailable. Try again.")

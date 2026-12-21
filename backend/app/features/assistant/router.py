@@ -17,7 +17,7 @@ router = APIRouter(
 
 
 async def get_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient(timeout=60) as client:
+    async with httpx.AsyncClient(timeout=30) as client:
         yield client
 
 

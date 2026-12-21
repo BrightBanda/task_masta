@@ -20,7 +20,7 @@ def api():
         transport = httpx.MockTransport(lambda request: queue.pop(0))
         app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(transport=transport)
         app.dependency_overrides[get_settings] = lambda: Settings(
-            _env_file=None, kilo_api_key="test", api_token=token
+            _env_file=None, groq_api_keys="test", gemini_api_key="", api_token=token
         )
         return TestClient(app)
 
@@ -60,9 +60,9 @@ def test_rejects_unsafe_operations(api, operation):
 
 
 def test_gateway_error_is_readable(api):
-    response = api(httpx.Response(500)).post("/api/v1/assistant/interpret", json=NOTE)
+    response = api(httpx.Response(429)).post("/api/v1/assistant/interpret", json=NOTE)
     assert response.status_code == 502
-    assert "500" in response.json()["detail"]
+    assert "busy" in response.json()["detail"]
 
 
 def test_token_is_enforced_when_configured(api):
@@ -74,6 +74,27 @@ def test_token_is_enforced_when_configured(api):
     assert ok.status_code == 200
 
 
-def test_paid_models_are_refused():
+def test_unapproved_models_are_refused():
     with pytest.raises(ValueError):
-        Settings(_env_file=None, ai_model="openai/gpt-4o-mini")
+        Settings(_env_file=None, groq_model="something-paid")
+
+
+@pytest.mark.parametrize("status", [401, 429, 503])
+def test_moves_to_the_next_key_then_gemini(status):
+    seen = []
+
+    def handle(request):
+        seen.append((request.url.host, request.headers["authorization"]))
+        return reply(CREATE) if len(seen) == 3 else httpx.Response(status)
+
+    settings = Settings(_env_file=None, groq_api_keys="one, two", gemini_api_key="g", api_token="")
+    app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(handle)
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        assert TestClient(app).post("/api/v1/assistant/interpret", json=NOTE).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+    assert {key for _, key in seen[:2]} == {"Bearer one", "Bearer two"}
+    assert seen[2] == ("generativelanguage.googleapis.com", "Bearer g")

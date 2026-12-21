@@ -8,10 +8,10 @@ import '../../../core/database/app_database.dart';
 import '../../../core/dates.dart';
 import '../domain/proposal.dart';
 
-/// Override with `--dart-define=API_BASE_URL=...`.
+/// The hosted backend. Override with `--dart-define=API_BASE_URL=...`.
 const _baseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://127.0.0.1:8000',
+  defaultValue: 'https://taskmasta-api.onrender.com',
 );
 const _token = String.fromEnvironment('API_TOKEN');
 
@@ -71,7 +71,7 @@ class AssistantApi {
           .timeout(const Duration(seconds: 200));
     } catch (_) {
       throw const AssistantException(
-        'Cannot reach the assistant. Check your connection and that the backend is running.',
+        'Cannot reach the assistant. Check your internet connection and try again.',
       );
     }
 

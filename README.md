@@ -22,23 +22,26 @@ backend stores nothing and only relays AI requests.
 
 ## Run
 
+The app talks to the hosted backend at `https://taskmasta-api.onrender.com`.
+It needs the service's `API_TOKEN` (Render dashboard, **Environment** page):
+
 ```bash
-# 1. backend
+cp env.example.json env.json      # then paste the token into env.json
+flutter run --dart-define-from-file=env.json
+flutter build apk --release --dart-define-from-file=env.json
+```
+
+`env.json` is ignored by git. The token is stored inside the APK, so do not
+share the APK.
+
+To use a backend on your own computer instead:
+
+```bash
 cd backend && uv run uvicorn app.main:app --reload
-
-# 2. app, in another terminal
-flutter run -d linux
-```
-
-On an Android phone connected over USB, forward the port first so that the
-default address (`http://127.0.0.1:8000`) reaches your computer:
-
-```bash
+# in another terminal (the adb line is only for a phone on USB)
 adb reverse tcp:8000 tcp:8000
-flutter run
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
-
-Other options: `--dart-define=API_BASE_URL=...` and `--dart-define=API_TOKEN=...`.
 
 ## Develop
 
@@ -52,6 +55,5 @@ flutter analyze && flutter test
 - **Cloud sync.** Records already have UUIDs (chat excepted), `updatedAt` and
   soft deletes (`deletedAt`) to support it.
 - **Release setup.** Application id is still `com.example.task_masta`, release
-  builds use debug signing, and the launcher icon is Flutter's default. A release
-  also needs a hosted https backend.
+  builds use debug signing, and the launcher icon is Flutter's default.
 - **Web.** The folder exists, but the database is not configured for web.
