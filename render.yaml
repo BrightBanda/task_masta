@@ -20,6 +20,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: KILO_API_KEY
+        sync: false
       # Render generates this. The app must be built with the same value.
       - key: API_TOKEN
         generateValue: true
@@ -27,3 +29,5 @@ services:
         value: openai/gpt-oss-120b
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: KILO_MODEL
+        value: kilo-auto/free

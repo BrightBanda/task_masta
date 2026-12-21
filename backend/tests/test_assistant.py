@@ -20,7 +20,7 @@ def api():
         transport = httpx.MockTransport(lambda request: queue.pop(0))
         app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(transport=transport)
         app.dependency_overrides[get_settings] = lambda: Settings(
-            _env_file=None, groq_api_keys="test", gemini_api_key="", api_token=token
+            _env_file=None, groq_api_keys="test", gemini_api_key="", kilo_api_key="", api_token=token
         )
         return TestClient(app)
 
@@ -80,14 +80,16 @@ def test_unapproved_models_are_refused():
 
 
 @pytest.mark.parametrize("status", [401, 429, 503])
-def test_moves_to_the_next_key_then_gemini(status):
+def test_tries_groq_keys_then_gemini_then_kilo(status):
     seen = []
 
     def handle(request):
         seen.append((request.url.host, request.headers["authorization"]))
-        return reply(CREATE) if len(seen) == 3 else httpx.Response(status)
+        return reply(CREATE) if len(seen) == 4 else httpx.Response(status)
 
-    settings = Settings(_env_file=None, groq_api_keys="one, two", gemini_api_key="g", api_token="")
+    settings = Settings(
+        _env_file=None, groq_api_keys="one, two", gemini_api_key="g", kilo_api_key="k", api_token=""
+    )
     app.dependency_overrides[get_client] = lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(handle)
     )
@@ -97,4 +99,7 @@ def test_moves_to_the_next_key_then_gemini(status):
     finally:
         app.dependency_overrides.clear()
     assert {key for _, key in seen[:2]} == {"Bearer one", "Bearer two"}
-    assert seen[2] == ("generativelanguage.googleapis.com", "Bearer g")
+    assert seen[2:] == [
+        ("generativelanguage.googleapis.com", "Bearer g"),
+        ("api.kilo.ai", "Bearer k"),
+    ]

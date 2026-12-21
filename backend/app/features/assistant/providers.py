@@ -7,6 +7,7 @@ from ...core.config import Settings
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+KILO_URL = "https://api.kilo.ai/api/gateway"
 
 # Spreads requests over the Groq keys instead of always starting with the first.
 _turn = count()
@@ -31,4 +32,7 @@ def targets(settings: Settings) -> list[Target]:
     gemini = settings.gemini_api_key.get_secret_value()
     if gemini:
         result.append(Target("gemini", GEMINI_URL, settings.gemini_model, gemini))
+    kilo = settings.kilo_api_key.get_secret_value()
+    if kilo:
+        result.append(Target("kilo", KILO_URL, settings.kilo_model, kilo))
     return result

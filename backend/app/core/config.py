@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Last resort, free models only. Slow compared with the others.
+    kilo_api_key: SecretStr = SecretStr("")
+    kilo_model: str = "kilo-auto/free"
     # When set, clients must send it as a bearer token.
     api_token: SecretStr = SecretStr("")
 
@@ -34,6 +37,13 @@ class Settings(BaseSettings):
     def approved_gemini_model(cls, model: str) -> str:
         if model not in GEMINI_MODELS:
             raise ValueError(f"GEMINI_MODEL must be one of {sorted(GEMINI_MODELS)}")
+        return model
+
+    @field_validator("kilo_model")
+    @classmethod
+    def free_kilo_model(cls, model: str) -> str:
+        if model != "kilo-auto/free" and not model.endswith(":free"):
+            raise ValueError("KILO_MODEL must be kilo-auto/free or end in :free")
         return model
 
 
