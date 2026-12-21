@@ -16,6 +16,10 @@ sealed class Operation {
         );
       case 'complete_task':
         return CompleteTask(_id(json));
+      case 'delete_task':
+        return DeleteTask(_id(json));
+      case 'delete_all_tasks':
+        return const DeleteAllTasks();
       case 'reschedule_task':
         return UpdateTask(_id(json), TaskChanges.fromJson(json));
       default:
@@ -49,6 +53,15 @@ class UpdateTask extends Operation {
 class CompleteTask extends Operation {
   const CompleteTask(this.taskId);
   final String taskId;
+}
+
+class DeleteTask extends Operation {
+  const DeleteTask(this.taskId);
+  final String taskId;
+}
+
+class DeleteAllTasks extends Operation {
+  const DeleteAllTasks();
 }
 
 /// Task fields set by the AI. A null field means "leave it as it is".

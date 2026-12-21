@@ -39,6 +39,8 @@ class OperationList extends ConsumerWidget {
         details(changes),
       ].where((s) => s.isNotEmpty).join('\n'),
       CompleteTask(:final taskId) => 'Complete: ${name(taskId)}',
+      DeleteTask(:final taskId) => 'Delete: ${name(taskId)}',
+      DeleteAllTasks() => 'Delete ALL tasks (${titles.length})',
     };
 
     return Column(

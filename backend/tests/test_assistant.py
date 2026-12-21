@@ -49,7 +49,8 @@ def test_retries_a_malformed_reply(api):
         '{"type":"complete_task","taskId":"invented"}',
         '{"type":"create_task","task":{"title":"x","priority":"urgent"}}',
         '{"type":"create_task","task":{"title":"x","dueDate":"2026-02-30"}}',
-        '{"type":"delete_task","taskId":"1"}',
+        '{"type":"delete_task","taskId":"invented"}',
+        '{"type":"drop_tasks"}',
     ],
 )
 def test_rejects_unsafe_operations(api, operation):
@@ -103,3 +104,17 @@ def test_tries_groq_keys_then_gemini_then_kilo(status):
         ("generativelanguage.googleapis.com", "Bearer g"),
         ("api.kilo.ai", "Bearer k"),
     ]
+
+
+def test_chat_can_propose_deletions(api):
+    ops = '{"operations":[{"type":"delete_task","taskId":"t1"},{"type":"delete_all_tasks"}]}'
+    task = {"id": "t1", "title": "x", "status": "pending", "priority": "normal"}
+    body = {"message": "delete", "today": "2026-12-21", "tasks": [task]}
+    response = api(reply(ops)).post("/api/v1/assistant/chat", json=body)
+    assert [o["type"] for o in response.json()["operations"]] == ["delete_task", "delete_all_tasks"]
+
+
+def test_a_note_cannot_delete(api):
+    ops = '{"operations":[{"type":"delete_all_tasks"}]}'
+    response = api(reply(ops)).post("/api/v1/assistant/interpret", json=NOTE)
+    assert response.json()["operations"] == []

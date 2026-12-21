@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from ...core.config import Settings
 from .providers import targets
-from .schemas import CreateTask, Proposal
+from .schemas import CreateTask, DeleteAllTasks, Proposal
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ def parse_proposal(content: str, known_ids: set[str]) -> Proposal:
     body = content[content.find("{") : content.rfind("}") + 1]
     proposal = Proposal.model_validate_json(body)
     for op in proposal.operations:
-        if not isinstance(op, CreateTask) and op.taskId not in known_ids:
+        if not isinstance(op, (CreateTask, DeleteAllTasks)) and op.taskId not in known_ids:
             raise ValueError("unknown task id")
     return proposal
 

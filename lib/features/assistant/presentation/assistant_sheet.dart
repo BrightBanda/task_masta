@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/common.dart';
+import '../../tasks/application/task_providers.dart';
 import '../application/assistant_controller.dart';
 import '../data/chat_table.dart';
+import '../domain/proposal.dart';
 import 'operation_list.dart';
+import 'prompt_suggestions.dart';
 
 Future<void> showAssistantSheet(BuildContext context) => showFormSheet(
   context,
@@ -27,12 +32,39 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     super.dispose();
   }
 
-  void _send([String? preset]) {
-    final state = ref.read(assistantControllerProvider);
-    if (state.busy) return;
-    final text = preset ?? _input.text;
-    if (preset == null) _input.clear();
+  void _send() {
+    if (ref.read(assistantControllerProvider).busy) return;
+    final text = _input.text;
+    _input.clear();
     ref.read(assistantControllerProvider.notifier).send(text);
+  }
+
+  /// A suggestion only fills the box, so it can be changed before sending.
+  void _suggest(String prompt) => _input.value = TextEditingValue(
+    text: prompt,
+    selection: TextSelection.collapsed(offset: prompt.length),
+  );
+
+  /// Deleting needs a second yes, on top of Apply.
+  Future<void> _apply(Proposal proposal) async {
+    final controller = ref.read(assistantControllerProvider.notifier);
+    final operations = proposal.operations;
+    final all = operations.any((op) => op is DeleteAllTasks);
+    final count = all
+        ? (ref.read(tasksProvider).value?.length ?? 0)
+        : operations.whereType<DeleteTask>().length;
+    if (all || count > 0) {
+      final what = all
+          ? 'ALL your tasks ($count)'
+          : '$count ${count == 1 ? 'task' : 'tasks'}';
+      final yes = await confirm(
+        context,
+        'Delete $what? This cannot be undone.',
+        'Delete',
+      );
+      if (!yes || !mounted) return;
+    }
+    await controller.apply();
   }
 
   @override
@@ -64,7 +96,7 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton(
-                onPressed: state.busy ? null : controller.apply,
+                onPressed: state.busy ? null : () => _apply(proposal),
                 child: const Text('Apply'),
               ),
             ),
@@ -106,17 +138,13 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
             'AI Assistant',
             'Ask about your tasks, or tell me what to change.',
           ),
-          ActionChip(
-            label: const Text('Summarise tasks'),
-            onPressed: () => _send('Summarise my tasks.'),
-          ),
           const Divider(),
           Expanded(
             child: entries.isEmpty
                 ? const Center(child: EmptyState('No conversation yet.'))
                 : ListView(reverse: true, children: entries),
           ),
-          const SizedBox(height: 8),
+          PromptSuggestions(enabled: !state.busy, onSelected: _suggest),
           Row(
             children: [
               Expanded(

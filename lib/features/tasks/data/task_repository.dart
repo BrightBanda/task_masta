@@ -72,6 +72,13 @@ class TaskRepository {
     await _save(current.copyWith(deletedAt: Value(DateTime.now())));
   }
 
+  Future<void> deleteAll() async {
+    final now = DateTime.now();
+    await (_db.update(_db.tasks)..where((t) => t.deletedAt.isNull())).write(
+      TasksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
   Future<void> _save(Task task) =>
       _db.update(_db.tasks).replace(task.copyWith(updatedAt: DateTime.now()));
 

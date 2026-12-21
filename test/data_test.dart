@@ -84,4 +84,19 @@ void main() {
     expect(filterTasks(all, TaskTab.today, now).single.title, 'late');
     expect(filterTasks(all, TaskTab.upcoming, now).single.title, 'later');
   });
+
+  test('a proposal can delete one task or all of them', () async {
+    final a = await tasks.create(const TaskDraft(title: 'a'));
+    await tasks.create(const TaskDraft(title: 'b'));
+    await applier.apply([
+      Operation.fromJson({'type': 'delete_task', 'taskId': a.id}),
+    ]);
+    expect((await tasks.getAll()).single.title, 'b');
+    await applier.apply([
+      Operation.fromJson({'type': 'delete_all_tasks'}),
+    ]);
+    expect(await tasks.getAll(), isEmpty);
+    // Kept as tombstones for a future sync.
+    expect(await db.select(db.tasks).get(), hasLength(2));
+  });
 }

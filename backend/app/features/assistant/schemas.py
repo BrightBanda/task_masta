@@ -47,6 +47,15 @@ class CompleteTask(BaseModel):
     taskId: str
 
 
+class DeleteTask(BaseModel):
+    type: Literal["delete_task"]
+    taskId: str
+
+
+class DeleteAllTasks(BaseModel):
+    type: Literal["delete_all_tasks"]
+
+
 class RescheduleTask(BaseModel):
     type: Literal["reschedule_task"]
     taskId: str
@@ -55,14 +64,14 @@ class RescheduleTask(BaseModel):
 
 
 Operation = Annotated[
-    Union[CreateTask, UpdateTask, CompleteTask, RescheduleTask],
+    Union[CreateTask, UpdateTask, CompleteTask, RescheduleTask, DeleteTask, DeleteAllTasks],
     Field(discriminator="type"),
 ]
 
 
 class Proposal(BaseModel):
     message: str = ""
-    operations: list[Operation] = Field(max_length=50)
+    operations: list[Operation] = Field(max_length=200)
 
 
 class TaskContext(BaseModel):

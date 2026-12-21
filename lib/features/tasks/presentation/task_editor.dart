@@ -10,13 +10,21 @@ import '../domain/task_draft.dart';
 import '../domain/task_enums.dart';
 
 /// Creates a task, or edits [task] when one is given.
+///
+/// A new task is due today unless a date or time is passed in, so that typing a
+/// title and pressing done is enough.
 Future<void> openTaskEditor(
   BuildContext context, {
   Task? task,
   String? initialDueDate,
+  DateTime? initialScheduledAt,
 }) => showFormSheet(
   context,
-  _TaskEditor(task: task, initialDueDate: initialDueDate),
+  _TaskEditor(
+    task: task,
+    initialDueDate: initialDueDate,
+    initialScheduledAt: initialScheduledAt,
+  ),
 );
 
 Future<void> deleteTask(BuildContext context, WidgetRef ref, Task task) async {
@@ -27,10 +35,11 @@ Future<void> deleteTask(BuildContext context, WidgetRef ref, Task task) async {
 }
 
 class _TaskEditor extends ConsumerStatefulWidget {
-  const _TaskEditor({this.task, this.initialDueDate});
+  const _TaskEditor({this.task, this.initialDueDate, this.initialScheduledAt});
 
   final Task? task;
   final String? initialDueDate;
+  final DateTime? initialScheduledAt;
 
   @override
   ConsumerState<_TaskEditor> createState() => _TaskEditorState();
@@ -43,8 +52,13 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
   );
   late final _category = TextEditingController(text: widget.task?.category);
   late var _priority = widget.task?.priority ?? TaskPriority.normal;
-  late String? _dueDate = widget.task?.dueDate ?? widget.initialDueDate;
-  late DateTime? _scheduledAt = widget.task?.scheduledAt;
+  late String? _dueDate = widget.task != null
+      ? widget.task!.dueDate
+      : widget.initialDueDate ??
+            dateKey(widget.initialScheduledAt ?? DateTime.now());
+  late DateTime? _scheduledAt =
+      widget.task?.scheduledAt ?? widget.initialScheduledAt;
+  late var _more = _scheduledAt != null || widget.task?.category != null;
   String? _error;
   bool _saving = false;
 
@@ -71,11 +85,15 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
   }
 
   Future<void> _pickScheduled() async {
-    final date = await _pickDate(_scheduledAt);
+    final date = await _pickDate(
+      _scheduledAt ?? (_dueDate == null ? null : parseDateKey(_dueDate!)),
+    );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_scheduledAt ?? DateTime.now()),
+      initialTime: _scheduledAt == null
+          ? const TimeOfDay(hour: 9, minute: 0)
+          : TimeOfDay.fromDateTime(_scheduledAt!),
     );
     if (time == null) return;
     setState(
@@ -90,6 +108,7 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     String? clean(TextEditingController c) =>
         c.text.trim().isEmpty ? null : c.text.trim();
     final draft = TaskDraft(
@@ -122,105 +141,144 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
     }
   }
 
-  Widget _dateField(
-    String label,
-    String? value,
-    VoidCallback onPick,
-    VoidCallback onClear,
-  ) => InkWell(
-    onTap: onPick,
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: value == null
-            ? const Icon(Icons.event_outlined)
-            : IconButton(
-                tooltip: 'Clear $label',
-                icon: const Icon(Icons.close),
-                onPressed: onClear,
-              ),
-      ),
-      child: Text(value ?? 'Not set'),
-    ),
+  Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    showCheckmark: false,
+    onSelected: (_) => setState(onTap),
   );
+
+  /// One-tap due dates, with a picker for anything else.
+  Widget _dueChips() {
+    final now = DateTime.now();
+    final options = {
+      'Today': dateKey(now),
+      'Tomorrow': dateKey(addDays(now, 1)),
+      'Next week': dateKey(addDays(startOfWeek(now), 7)),
+    };
+    final custom = _dueDate != null && !options.containsValue(_dueDate);
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final MapEntry(key: label, value: day) in options.entries)
+          _chip(label, _dueDate == day, () => _dueDate = day),
+        ChoiceChip(
+          avatar: const Icon(Icons.event_outlined, size: 16),
+          label: Text(
+            custom
+                ? DateFormat('EEE, d MMM').format(parseDateKey(_dueDate!))
+                : 'Pick',
+          ),
+          selected: custom,
+          showCheckmark: false,
+          onSelected: (_) => _pickDue(),
+        ),
+        _chip('No date', _dueDate == null, () => _dueDate = null),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: 12);
+    final theme = Theme.of(context);
+    const gap = SizedBox(height: 10);
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Text(text, style: theme.textTheme.labelMedium),
+    );
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            widget.task == null ? 'New task' : 'Edit task',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          gap,
           TextField(
             controller: _title,
             autofocus: widget.task == null,
             maxLength: 200,
+            style: theme.textTheme.titleLarge,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Title',
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _save(),
+            decoration: InputDecoration(
+              hintText: widget.task == null ? 'What needs doing?' : 'Title',
+              border: InputBorder.none,
               counterText: '',
             ),
           ),
-          gap,
           TextField(
             controller: _description,
-            minLines: 2,
+            minLines: 1,
             maxLines: 4,
             maxLength: 2000,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
-              labelText: 'Description',
+              hintText: 'Description (optional)',
+              border: InputBorder.none,
               counterText: '',
             ),
           ),
-          gap,
-          DropdownButtonFormField<TaskPriority>(
-            initialValue: _priority,
-            decoration: const InputDecoration(labelText: 'Priority'),
-            items: [
+          label('Due'),
+          _dueChips(),
+          label('Priority'),
+          Wrap(
+            spacing: 8,
+            children: [
               for (final p in TaskPriority.values)
-                DropdownMenuItem(value: p, child: Text(p.name)),
+                _chip(
+                  '${p.name[0].toUpperCase()}${p.name.substring(1)}',
+                  _priority == p,
+                  () => _priority = p,
+                ),
             ],
-            onChanged: (p) => _priority = p ?? _priority,
           ),
-          gap,
-          TextField(
-            controller: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
-          ),
-          gap,
-          _dateField(
-            'Due date',
-            _dueDate,
-            _pickDue,
-            () => setState(() => _dueDate = null),
-          ),
-          gap,
-          _dateField(
-            'Scheduled time',
-            _scheduledAt == null
-                ? null
-                : DateFormat('d MMM yyyy, HH:mm').format(_scheduledAt!),
-            _pickScheduled,
-            () => setState(() => _scheduledAt = null),
-          ),
-          if (_error != null) ...[
+          if (_more) ...[
             gap,
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            TextField(
+              controller: _category,
+              decoration: const InputDecoration(labelText: 'Category'),
+            ),
+            gap,
+            InkWell(
+              onTap: _pickScheduled,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Scheduled time',
+                  suffixIcon: _scheduledAt == null
+                      ? const Icon(Icons.schedule)
+                      : IconButton(
+                          tooltip: 'Clear scheduled time',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _scheduledAt = null),
+                        ),
+                ),
+                child: Text(
+                  _scheduledAt == null
+                      ? 'Not set'
+                      : DateFormat('EEE, d MMM, HH:mm').format(_scheduledAt!),
+                ),
+              ),
             ),
           ],
+          if (_error != null) ...[
+            gap,
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
           gap,
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save task'),
+          Row(
+            children: [
+              if (!_more)
+                TextButton.icon(
+                  onPressed: () => setState(() => _more = true),
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: const Text('More'),
+                ),
+              const Spacer(),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: const Text('Save'),
+              ),
+            ],
           ),
         ],
       ),

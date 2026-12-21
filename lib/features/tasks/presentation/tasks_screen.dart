@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/dates.dart';
 import '../../../core/widgets/common.dart';
 import '../application/task_providers.dart';
 import '../domain/task_filters.dart';
@@ -20,12 +21,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final tasks = ref.watch(tasksProvider);
+    final loaded = tasks.value;
+    // "All tasks 12": how many are in each section.
+    String label(TaskTab tab) => loaded == null
+        ? tab.label
+        : '${tab.label}  ${filterTasks(loaded, tab, DateTime.now()).length}';
     return ListView(
       padding: pagePadding,
       children: [
         const ScreenHeader('Tasks', 'Manage individual tasks.'),
         FilledButton(
-          onPressed: () => openTaskEditor(context),
+          // From Upcoming, start with tomorrow so the task shows up there.
+          onPressed: () => openTaskEditor(
+            context,
+            initialDueDate: _tab == TaskTab.upcoming
+                ? dateKey(addDays(DateTime.now(), 1))
+                : null,
+          ),
           child: const Text('New task'),
         ),
         const SizedBox(height: 8),
@@ -37,7 +49,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(tab.label),
+                    label: Text(label(tab)),
                     selected: tab == _tab,
                     showCheckmark: false,
                     onSelected: (_) => setState(() => _tab = tab),

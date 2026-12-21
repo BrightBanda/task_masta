@@ -49,6 +49,10 @@ class ProposalApplier {
           }
         case CompleteTask(:final taskId):
           await _tasks.setCompleted(taskId, true);
+        case DeleteTask(:final taskId):
+          await _tasks.delete(taskId);
+        case DeleteAllTasks():
+          await _tasks.deleteAll();
       }
     }
   });
