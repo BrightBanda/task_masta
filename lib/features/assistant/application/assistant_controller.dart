@@ -18,13 +18,28 @@ final chatMessagesProvider = StreamProvider<List<ChatMessage>>(
 );
 
 class AssistantState {
-  const AssistantState({this.busy = false, this.error, this.proposal});
+  const AssistantState({this.busy = false, this.backgroundBusy = false, this.error, this.proposal});
 
   final bool busy;
+  final bool backgroundBusy;
   final String? error;
 
   /// Waiting for the user to apply or reject.
   final Proposal? proposal;
+
+  AssistantState copyWith({
+    bool? busy,
+    bool? backgroundBusy,
+    String? error,
+    Proposal? proposal,
+  }) {
+    return AssistantState(
+      busy: busy ?? this.busy,
+      backgroundBusy: backgroundBusy ?? this.backgroundBusy,
+      error: error,
+      proposal: proposal ?? this.proposal,
+    );
+  }
 }
 
 class AssistantController extends Notifier<AssistantState> {
@@ -94,7 +109,7 @@ class AssistantController extends Notifier<AssistantState> {
     final trimmed = text.trim();
     if (state.busy || trimmed.isEmpty) return null;
 
-    state = const AssistantState(busy: true);
+    state = state.copyWith(busy: true, backgroundBusy: true);
     try {
       final history = await _chat.getAll();
       await _chat.add(ChatRole.user, trimmed);
@@ -114,10 +129,10 @@ class AssistantController extends Notifier<AssistantState> {
           );
       return reply;
     } catch (e) {
-      state = AssistantState(error: '$e');
+      state = state.copyWith(error: '$e');
       return null;
     } finally {
-      state = const AssistantState(busy: false);
+      state = state.copyWith(busy: false, backgroundBusy: false);
     }
   }
 

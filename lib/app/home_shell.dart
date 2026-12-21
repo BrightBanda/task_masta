@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/assistant/application/assistant_controller.dart';
 import '../features/assistant/presentation/assistant_sheet.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/inbox/presentation/inbox_screen.dart';
@@ -7,18 +9,49 @@ import '../features/tasks/presentation/tasks_screen.dart';
 import 'profile_screen.dart';
 
 /// Three destinations plus the floating assistant button.
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell>
+    with SingleTickerProviderStateMixin {
   int _index = 0;
+  late final AnimationController _spinController;
+
+  @override
+  void initState() {
+    super.initState();
+    _spinController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 1),
+    );
+  }
+
+  @override
+  void dispose() {
+    _spinController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final assistant = ref.watch(assistantControllerProvider);
+
+    // Spin the floating button while a background job is running.
+    if (assistant.backgroundBusy && !_spinController.isAnimating) {
+      _spinController.repeat();
+    } else if (!assistant.backgroundBusy && _spinController.isAnimating) {
+      _spinController.stop();
+    }
+
+    final floatingIcon = RotationTransition(
+      turns: Tween<double>(begin: 0.0, end: 1.0).animate(_spinController),
+      child: const Icon(Icons.auto_awesome),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('TaskMasta'),
@@ -45,7 +78,7 @@ class _HomeShellState extends State<HomeShell> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'AI assistant',
         onPressed: () => showAssistantSheet(context),
-        child: const Icon(Icons.auto_awesome),
+        child: floatingIcon,
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
