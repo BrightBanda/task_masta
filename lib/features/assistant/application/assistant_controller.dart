@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../tasks/application/task_providers.dart';
+import '../../tasks/domain/task_enums.dart';
 import '../data/assistant_api.dart';
 import '../data/chat_repository.dart';
 import '../data/chat_table.dart';
@@ -32,18 +33,45 @@ class AssistantController extends Notifier<AssistantState> {
 
   ChatRepository get _chat => ref.read(chatRepositoryProvider);
 
+  // Messages handled locally so we never burn an AI call on small talk.
+  static const _trivial = {
+    'hi',
+    'hello',
+    'hey',
+    'yo',
+    'thanks',
+    'thank you',
+    'ok',
+    'okay',
+    'sup',
+  };
+
   Future<void> send(String text) async {
-    if (state.busy || text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (state.busy || trimmed.isEmpty) return;
+
+    final low = trimmed.toLowerCase();
+    if (_trivial.contains(low)) {
+      await _chat.add(ChatRole.assistant, "Hello! Ask me about your tasks.");
+      state = const AssistantState();
+      return;
+    }
+
     state = const AssistantState(busy: true);
     try {
       final history = await _chat.getAll();
-      await _chat.add(ChatRole.user, text.trim());
-      final tasks = await ref.read(taskRepositoryProvider).getAll();
+      await _chat.add(ChatRole.user, trimmed);
+      final all = await ref.read(taskRepositoryProvider).getAll();
+      // Only send unfinished tasks — completed ones bloat the prompt.
+      final tasks = all
+          .where((t) => t.status != TaskStatus.completed)
+          .take(50)
+          .toList();
       final reply = await ref
           .read(assistantApiProvider)
           .chat(
-            text.trim(),
-            tasks: tasks.take(200).toList(),
+            trimmed,
+            tasks: tasks,
             history: history.length > 6
                 ? history.sublist(history.length - 6)
                 : history,

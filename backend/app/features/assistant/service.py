@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 from time import monotonic
 
@@ -14,10 +16,18 @@ log = logging.getLogger(__name__)
 BAD_REPLIES = 3
 # Stop starting new attempts after this long.
 DEADLINE_SECONDS = 90
+# Cache identical AI requests so repeats cost nothing.
+_PROPOSAL_CACHE: dict[str, Proposal] = {}
+MAX_CACHE = 200
 
 
 class AssistantError(Exception):
     """A failure whose message is safe to show to the user."""
+
+
+def _cache_key(messages: list[dict[str, str]]) -> str:
+    payload = json.dumps(messages, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
 
 
 def parse_proposal(content: str, known_ids: set[str]) -> Proposal:
@@ -37,6 +47,11 @@ async def request_proposal(
     messages: list[dict[str, str]],
     known_ids: set[str] = frozenset(),
 ) -> Proposal:
+    key = _cache_key(messages)
+    cached = _PROPOSAL_CACHE.get(key)
+    if cached is not None:
+        return cached
+
     queue = targets(settings)
     if not queue:
         raise AssistantError("The server has no AI key. Set GROQ_API_KEYS in backend/.env.")
@@ -67,7 +82,10 @@ async def request_proposal(
 
         try:
             content = response.json()["choices"][0]["message"]["content"]
-            return parse_proposal(content, known_ids)
+            proposal = parse_proposal(content, known_ids)
+            if len(_PROPOSAL_CACHE) < MAX_CACHE:
+                _PROPOSAL_CACHE[key] = proposal
+            return proposal
         except (ValueError, ValidationError, KeyError, IndexError, TypeError, AttributeError):
             # Do not log the content: it can hold private task data.
             bad_replies += 1
