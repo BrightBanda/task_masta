@@ -1,0 +1,26 @@
+# Render Blueprint for the FastAPI backend. The Flutter app is not deployed here.
+services:
+  - type: web
+    name: taskmasta-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    # Render provides uv because backend/uv.lock exists.
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.14
+      # Secret: Render asks for it when the Blueprint is first created.
+      - key: KILO_API_KEY
+        sync: false
+      # Render generates this. The app must be built with the same value.
+      - key: API_TOKEN
+        generateValue: true
+      - key: AI_BASE_URL
+        value: https://api.kilo.ai/api/gateway
+      - key: AI_MODEL
+        value: kilo-auto/free
