@@ -6,6 +6,7 @@ import '../features/assistant/application/assistant_controller.dart';
 import '../features/assistant/presentation/assistant_sheet.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/inbox/presentation/inbox_screen.dart';
+import '../features/sync/application/sync_providers.dart';
 import '../features/tasks/application/widget_sync.dart';
 import '../features/tasks/presentation/task_editor.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
@@ -65,6 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Widget build(BuildContext context) {
     final assistant = ref.watch(assistantControllerProvider);
     ref.watch(widgetSyncProvider);
+    ref.watch(syncSchedulerProvider);
 
     // Spin the floating button while a background job is running.
     if (assistant.backgroundBusy && !_spinController.isAnimating) {

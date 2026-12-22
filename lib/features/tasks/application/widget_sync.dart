@@ -10,7 +10,7 @@ import '../../../core/dates.dart';
 import '../domain/task_filters.dart';
 import 'task_providers.dart';
 
-const _androidWidget = 'com.example.task_masta.TaskWidgetProvider';
+const _androidWidget = 'com.hautek.easeout.TaskWidgetProvider';
 
 /// How many days ahead the widget gets, so it stays right across midnight
 /// without the app running.

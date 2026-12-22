@@ -1,4 +1,4 @@
-package com.example.task_masta
+package com.hautek.easeout
 
 import android.content.Intent
 import android.os.Bundle

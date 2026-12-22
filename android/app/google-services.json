@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "674548662418",
+    "project_id": "taskmasta-95c68",
+    "storage_bucket": "taskmasta-95c68.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:674548662418:android:8c211c2fc5d70e2307e64b",
+        "android_client_info": {
+          "package_name": "com.hautek.easeout"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByVJ_FB0k9gEN_DztiArmYGD9ZhfAtN9I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

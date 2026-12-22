@@ -1,17 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../features/auth/application/auth_controller.dart';
+import '../features/auth/presentation/auth_sheet.dart';
+import '../features/sync/application/sync_providers.dart';
 import 'app.dart';
 
-/// Profile / settings page. UI only — no backend logic is wired up.
-class ProfileScreen extends StatelessWidget {
+/// Profile / settings page. Theme is live; account and sync use Firebase.
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final app = context.findAncestorStateOfType<TaskMastaAppState>();
+    final auth = ref.watch(authControllerProvider);
+    final sync = ref.watch(syncControllerProvider);
+    final user = auth.user;
+
+    final name = user == null
+        ? 'Not signed in'
+        : (user.displayName?.trim().isNotEmpty == true
+              ? user.displayName!
+              : user.email?.split('@').first ?? 'TaskMasta user');
+    final subtitle = user?.email ?? 'Sign in to sync your tasks';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile'), leading: const BackButton()),
@@ -23,17 +38,26 @@ class ProfileScreen extends StatelessWidget {
             CircleAvatar(
               radius: 36,
               backgroundColor: scheme.surfaceContainerHighest,
-              child: const Icon(Icons.person, size: 42),
+              child: user == null
+                  ? const Icon(Icons.person, size: 42)
+                  : Text(
+                      name.isEmpty ? '?' : name[0].toUpperCase(),
+                      style: theme.textTheme.headlineMedium,
+                    ),
             ),
             const SizedBox(height: 12),
             Text(
-              'Alex Doe',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              name,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
-              'alex@example.com',
-              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              subtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 28),
             Expanded(
@@ -49,8 +73,51 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (user == null)
+                    ListTile(
+                      leading: const Icon(Icons.login),
+                      title: const Text('Sign in'),
+                      subtitle: const Text('Sync your tasks across devices'),
+                      onTap: () => showAuthSheet(context),
+                    )
+                  else ...[
+                    ListTile(
+                      leading: const Icon(Icons.cloud_sync_outlined),
+                      title: const Text('Cloud sync'),
+                      subtitle: Text(_syncLabel(sync)),
+                      trailing: sync.syncing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : IconButton(
+                              tooltip: 'Sync now',
+                              icon: const Icon(Icons.refresh),
+                              onPressed: () => ref
+                                  .read(syncControllerProvider.notifier)
+                                  .syncNow(),
+                            ),
+                      onTap: sync.syncing
+                          ? null
+                          : () => ref
+                                .read(syncControllerProvider.notifier)
+                                .syncNow(),
+                    ),
+                    ListTile(
+                      leading: Icon(Icons.logout, color: scheme.error),
+                      title: Text(
+                        'Logout',
+                        style: TextStyle(color: scheme.error),
+                      ),
+                      onTap: () =>
+                          ref.read(authControllerProvider.notifier).signOut(),
+                    ),
+                  ],
                   ListTile(
-                    leading: Icon(dark ? Icons.dark_mode : Icons.light_mode),
+                    leading: Icon(
+                      dark ? Icons.dark_mode : Icons.light_mode,
+                    ),
                     title: const Text('Theme'),
                     subtitle: Text(dark ? 'Dark theme' : 'Light theme'),
                     trailing: Switch(
@@ -65,12 +132,6 @@ class ProfileScreen extends StatelessWidget {
                     subtitle: const Text('Export and import your data'),
                     onTap: () {}, // UI only
                   ),
-                  const Divider(),
-                  ListTile(
-                    leading: Icon(Icons.logout, color: scheme.error),
-                    title: Text('Logout', style: TextStyle(color: scheme.error)),
-                    onTap: () {}, // UI only
-                  ),
                   const SizedBox(height: 28),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -82,9 +143,9 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  ListTile(
-                    title: const Text('Version'),
-                    trailing: const Text('1.0.0'),
+                  const ListTile(
+                    title: Text('Version'),
+                    trailing: Text('1.0.0'),
                   ),
                 ],
               ),
@@ -93,5 +154,13 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _syncLabel(SyncState sync) {
+    if (sync.syncing) return 'Syncing…';
+    if (sync.error != null) return sync.error!;
+    final last = sync.lastSyncedAt;
+    if (last == null) return 'Not synced yet';
+    return 'Last synced ${DateFormat('d MMM, HH:mm').format(last)}';
   }
 }
