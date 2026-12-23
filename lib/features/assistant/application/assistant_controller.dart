@@ -98,6 +98,8 @@ class AssistantController extends Notifier<AssistantState> {
 
     final low = trimmed.toLowerCase();
     if (_trivial.contains(low)) {
+      await _chat.clearIfIdle(chatIdleLimit);
+      await _chat.add(ChatRole.user, trimmed);
       await _chat.add(ChatRole.assistant, "Hello! Ask me about your tasks.");
       state = const AssistantState();
       return;

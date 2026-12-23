@@ -63,6 +63,38 @@ service firebase.storage {
 }
 ```
 
+### Push notifications (FCM)
+
+The app uses Firebase Cloud Messaging, targeting devices by Firebase
+Installation ID (FID). `google-services.json` already covers FCM; only the
+backend needs a service-account key to send pushes.
+
+1. In the Firebase console (project `taskmasta-95c68`), open **Project settings
+   → Cloud Messaging** and make sure **Firebase Cloud Messaging API** is enabled
+   (enable it in Google Cloud Console if prompted).
+2. In **Project settings → Service accounts → Generate new private key**,
+   download the JSON. Copy its contents onto **one line** and set it as
+   `FIREBASE_SERVICE_ACCOUNT_JSON` on the backend (Render → `taskmasta-api` →
+   **Environment**, or `backend/.env` locally). Redeploy the backend.
+3. Rebuild the app (Android manifest and Gradle changed for notifications).
+   Open **Profile → Preferences → Push notifications**, switch it on, allow
+   notifications, and tap **Send test notification**.
+
+The backend keeps registered FIDs in memory only, like all other server state;
+each device re-registers whenever the app launches with push enabled. If you
+add release signing later, add its SHA-1 in Firebase too, since the Android API
+key restrictions cover FCM registration as well.
+
+### Settings
+
+**Profile → Preferences** has:
+
+- **Theme** — System default (follows the device), Light or Dark; saved between
+  launches.
+- **Push notifications** — requests Android 13+ notification permission, starts
+  FCM registration and shows **Send test notification** once enabled.
+- **Data** — exports tasks, inbox notes and chat as JSON through the share sheet.
+
 ### Cloud sync
 
 Sign in from **Profile**. The app keeps a JSON snapshot per user at

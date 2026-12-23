@@ -1,33 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'home_shell.dart';
 import 'theme.dart';
+import 'theme_controller.dart';
 
-class TaskMastaApp extends StatefulWidget {
+/// Root widget. Theme mode comes from [themeModeProvider] (system by default).
+class TaskMastaApp extends ConsumerWidget {
   const TaskMastaApp({super.key});
 
   @override
-  TaskMastaAppState createState() => TaskMastaAppState();
-}
-
-/// Application state. UI-only concerns (e.g. theme mode); no backend logic.
-class TaskMastaAppState extends State<TaskMastaApp> {
-  ThemeMode _mode = ThemeMode.light;
-
-  void toggleTheme() {
-    setState(() {
-      _mode = _mode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       title: 'TaskMasta',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      themeMode: _mode,
+      themeMode: ref.watch(themeModeProvider),
       home: const HomeShell(),
     );
   }

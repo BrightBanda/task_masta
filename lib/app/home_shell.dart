@@ -6,6 +6,7 @@ import '../features/assistant/application/assistant_controller.dart';
 import '../features/assistant/presentation/assistant_sheet.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/inbox/presentation/inbox_screen.dart';
+import '../features/notifications/application/notifications_controller.dart';
 import '../features/sync/application/sync_providers.dart';
 import '../features/tasks/application/widget_sync.dart';
 import '../features/tasks/presentation/task_editor.dart';
@@ -35,11 +36,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
       vsync: this,
       duration: const Duration(seconds: 1),
     );
-    // + tapped while the app is open.
+    // A widget button tapped while the app is open.
     _widgetChannel.setMethodCallHandler((call) async {
-      if (call.method == 'widgetAddTask' && mounted) openTaskEditor(context);
+      if (!mounted) return;
+      switch (call.method) {
+        case 'widgetAddTask':
+          openTaskEditor(context);
+        case 'widgetOpenAssistant':
+          showAssistantSheet(context);
+      }
     });
-    // + tapped while the app was closed.
+    // A widget button tapped while the app was closed.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _openIfLaunchedByWidget(),
     );
@@ -47,10 +54,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Future<void> _openIfLaunchedByWidget() async {
     try {
-      final launched = await _widgetChannel.invokeMethod<bool>(
+      final launchAdd = await _widgetChannel.invokeMethod<bool>(
         'consumeAddTask',
       );
-      if (launched == true && mounted) openTaskEditor(context);
+      if (launchAdd == true && mounted) openTaskEditor(context);
+      final launchAssistant = await _widgetChannel.invokeMethod<bool>(
+        'consumeOpenAssistant',
+      );
+      if (launchAssistant == true && mounted) showAssistantSheet(context);
     } on MissingPluginException {
       // Not running on Android.
     }
@@ -67,6 +78,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final assistant = ref.watch(assistantControllerProvider);
     ref.watch(widgetSyncProvider);
     ref.watch(syncSchedulerProvider);
+    // Starts FCM registration on launch when notifications are enabled.
+    ref.watch(notificationsControllerProvider);
 
     // Spin the floating button while a background job is running.
     if (assistant.backgroundBusy && !_spinController.isAnimating) {

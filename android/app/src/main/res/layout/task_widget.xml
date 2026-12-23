@@ -29,6 +29,17 @@
             android:textColor="#A0A0A0"
             android:textSize="13sp" />
 
+        <ImageView
+            android:id="@+id/widget_ai_button"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/widget_add_background"
+            android:contentDescription="AI assistant"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_ai" />
+
         <TextView
             android:id="@+id/widget_add_button"
             android:layout_width="36dp"

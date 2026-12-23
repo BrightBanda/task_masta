@@ -22,14 +22,27 @@ skipped for that request, then Gemini is tried, and Cloudflare last. Large promp
 `app/core/config.py` are accepted. Whether use is free depends on the plan of the
 account behind each key. Providers may log what you send.
 
+## Push notifications
+
+- `POST /api/v1/notifications/register` stores a device Firebase Installation ID
+  (FID) in memory; `/unregister` removes it.
+- `POST /api/v1/notifications/test` sends a test notification through the FCM
+  HTTP v1 API to all registered devices (or a specific `fid`).
+- Set `FIREBASE_SERVICE_ACCOUNT_JSON` to the one-line JSON of a Firebase service
+  account key (Firebase console → Project settings → Service accounts →
+  Generate new private key). Without it `/test` returns a clear 502 message.
+- FIDs live in memory, so restarts forget them; the app re-registers on launch
+  and when push notifications are enabled.
+
 ## Deploy to Render
 
 `../render.yaml` is a Blueprint for a free web service.
 
 1. Commit and push `render.yaml`.
-2. In Render: **New > Blueprint**, pick this repository, and enter `GROQ_API_KEYS`
-   `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when asked (on an existing service, add them under
-   **Environment**).
+2. In Render: **New > Blueprint**, pick this repository, and enter `GROQ_API_KEYS`,
+   `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
+   `FIREBASE_SERVICE_ACCOUNT_JSON` when asked (on an existing service, add them
+   under **Environment**).
 3. Copy the generated `API_TOKEN` from the service's **Environment** page.
 4. Build the app against it, using the URL Render shows for the service:
 

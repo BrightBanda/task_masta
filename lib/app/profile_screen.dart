@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/auth_sheet.dart';
+import '../features/export/application/export_providers.dart';
+import '../features/notifications/application/notifications_controller.dart';
 import '../features/sync/application/sync_providers.dart';
-import 'app.dart';
+import 'theme_controller.dart';
 
 /// Profile / settings page. Theme is live; account and sync use Firebase.
 class ProfileScreen extends ConsumerWidget {
@@ -15,8 +21,8 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final app = context.findAncestorStateOfType<TaskMastaAppState>();
+    final themeMode = ref.watch(themeModeProvider);
+    final notifications = ref.watch(notificationsControllerProvider);
     final auth = ref.watch(authControllerProvider);
     final sync = ref.watch(syncControllerProvider);
     final user = auth.user;
@@ -114,23 +120,70 @@ class ProfileScreen extends ConsumerWidget {
                           ref.read(authControllerProvider.notifier).signOut(),
                     ),
                   ],
-                  ListTile(
-                    leading: Icon(
-                      dark ? Icons.dark_mode : Icons.light_mode,
-                    ),
-                    title: const Text('Theme'),
-                    subtitle: Text(dark ? 'Dark theme' : 'Light theme'),
-                    trailing: Switch(
-                      value: dark,
-                      onChanged: (_) => app?.toggleTheme(),
+                  const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'Preferences',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Divider(),
+                  ListTile(
+                    leading: Icon(_themeIcon(themeMode)),
+                    title: const Text('Theme'),
+                    subtitle: Text(_themeSubtitle(themeMode)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _pickThemeMode(context, ref, themeMode),
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      notifications.enabled
+                          ? Icons.notifications_active_outlined
+                          : Icons.notifications_off_outlined,
+                    ),
+                    title: const Text('Push notifications'),
+                    subtitle: Text(
+                      notifications.busy
+                          ? 'Updating…'
+                          : notifications.enabled
+                          ? 'On — alerts for updates from TaskMasta'
+                          : 'Off — enable to receive alerts on this device',
+                    ),
+                    trailing: Switch(
+                      value: notifications.enabled,
+                      onChanged: notifications.busy
+                          ? null
+                          : (value) =>
+                                _toggleNotifications(context, ref, value),
+                    ),
+                    onTap: notifications.busy
+                        ? null
+                        : () => _toggleNotifications(
+                            context,
+                            ref,
+                            !notifications.enabled,
+                          ),
+                  ),
+                  if (notifications.enabled)
+                    ListTile(
+                      leading: const Icon(Icons.notifications_active),
+                      title: const Text('Send test notification'),
+                      subtitle: const Text(
+                        'Check that push notifications reach this device',
+                      ),
+                      onTap: () => _sendTestNotification(context, ref),
+                    ),
                   ListTile(
                     leading: const Icon(Icons.storage),
                     title: const Text('Data'),
-                    subtitle: const Text('Export and import your data'),
-                    onTap: () {}, // UI only
+                    subtitle: const Text(
+                      'Export tasks, notes and chat as JSON',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _exportData(context, ref),
                   ),
                   const SizedBox(height: 28),
                   Padding(
@@ -154,6 +207,106 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _exportData(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final json = await ref.read(dataExportServiceProvider).buildJson();
+      final dir = await getTemporaryDirectory();
+      final stamp = DateFormat('yyyyMMdd-HHmmss').format(DateTime.now());
+      final file = File('${dir.path}/taskmasta-export-$stamp.json');
+      await file.writeAsString(json);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/json')],
+          subject: 'TaskMasta data export',
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not export data: $e')),
+      );
+    }
+  }
+
+  IconData _themeIcon(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => Icons.brightness_auto,
+    ThemeMode.light => Icons.light_mode,
+    ThemeMode.dark => Icons.dark_mode,
+  };
+
+  String _themeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => 'System default',
+    ThemeMode.light => 'Light',
+    ThemeMode.dark => 'Dark',
+  };
+
+  String _themeSubtitle(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => 'Follows your device setting',
+    ThemeMode.light => 'Light theme',
+    ThemeMode.dark => 'Dark theme',
+  };
+
+  Future<void> _pickThemeMode(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeMode current,
+  ) async {
+    final selected = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Theme',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+            ),
+            for (final mode in ThemeMode.values)
+              ListTile(
+                leading: Icon(_themeIcon(mode)),
+                title: Text(_themeLabel(mode)),
+                trailing: mode == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, mode),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null) {
+      await ref.read(themeModeProvider.notifier).setMode(selected);
+    }
+  }
+
+  Future<void> _toggleNotifications(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await ref
+        .read(notificationsControllerProvider.notifier)
+        .setEnabled(enabled);
+    if (error != null && context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<void> _sendTestNotification(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await ref
+        .read(notificationsControllerProvider.notifier)
+        .sendTest();
+    if (context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   String _syncLabel(SyncState sync) {
