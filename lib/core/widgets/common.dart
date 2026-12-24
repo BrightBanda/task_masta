@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Page padding that keeps the floating button clear of the last item.
 const pagePadding = EdgeInsets.fromLTRB(16, 16, 16, 96);

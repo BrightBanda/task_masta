@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Colours and shapes carried over from the web prototype's design tokens.
 ThemeData buildTheme(Brightness brightness) {
