@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "C:/Projects/TaskMasta/newV/task_masta/linux"
+    "cmake.sourceDirectory": "C:/Projects/TaskMasta/newV/task_masta/linux",
+    "python-envs.defaultEnvManager": "ms-python.python:system"
 }
