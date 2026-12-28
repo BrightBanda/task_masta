@@ -1,35 +1,54 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Page padding that keeps the floating button clear of the last item.
+///
+/// The 96px bottom inset is kept for now; a future floating navigation
+/// bar will need to be accounted for here (shell redesign is separate).
 const pagePadding = EdgeInsets.fromLTRB(16, 16, 16, 96);
 
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader(this.title, this.subtitle, {super.key});
+  const ScreenHeader(this.title, this.subtitle, {super.key, this.trailing});
 
   final String title;
   final String subtitle;
 
+  /// Optional action shown at the top-right, e.g. a calendar button.
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );
@@ -53,26 +72,42 @@ class EmptyState extends StatelessWidget {
 }
 
 class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, this.color});
+  const Pill(
+    this.label, {
+    super.key,
+    this.color,
+    this.backgroundColor,
+    this.foregroundColor,
+  });
 
   final String label;
+
+  /// Legacy accent: used as the foreground, with a translucent tint of
+  /// the same colour behind it when [backgroundColor] is not supplied.
   final Color? color;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final foreground = foregroundColor ?? color ?? scheme.onSurfaceVariant;
+    final background =
+        backgroundColor ??
+        color?.withValues(alpha: 0.12) ??
+        scheme.secondaryContainer;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        border: Border.all(color: color ?? scheme.outline),
-        borderRadius: BorderRadius.circular(10),
+        color: background,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: color ?? scheme.onSurfaceVariant,
+          color: foreground,
         ),
       ),
     );
