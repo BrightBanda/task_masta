@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     cloudflare_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     # When set, clients must send it as a bearer token.
     api_token: SecretStr = SecretStr("")
+    # Firebase service-account JSON (one line) for sending FCM notifications.
+    firebase_service_account_json: SecretStr = SecretStr("")
 
     @field_validator("groq_model")
     @classmethod

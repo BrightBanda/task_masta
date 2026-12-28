@@ -104,6 +104,38 @@ void main() {
     await db.close();
   });
 
+  testWidgets('a built-in greeting still appears in the chat', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const TaskMastaApp(),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    await settle();
+    await tester.tap(find.byTooltip('AI assistant'));
+    await settle();
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.tap(find.byTooltip('Send'));
+    await settle();
+
+    expect(find.text('hello'), findsOneWidget);
+    expect(find.text('Hello! Ask me about your tasks.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(db.close);
+  });
+
   testWidgets('the Clear button empties the chat', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await tester.runAsync(() async {

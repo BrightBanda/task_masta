@@ -4,16 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
+import '../../../core/api_config.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/dates.dart';
 import '../domain/proposal.dart';
-
-/// The hosted backend. Override with `--dart-define=API_BASE_URL=...`.
-const _baseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'https://taskmasta-api.onrender.com',
-);
-const _token = String.fromEnvironment('API_TOKEN');
 
 class AssistantException implements Exception {
   const AssistantException(this.message);
@@ -88,10 +82,10 @@ class AssistantApi {
     try {
       response = await _client
           .post(
-            Uri.parse('$_baseUrl/api/v1/assistant/$path'),
+            Uri.parse('$apiBaseUrl/api/v1/assistant/$path'),
             headers: {
               'Content-Type': 'application/json',
-              if (_token.isNotEmpty) 'Authorization': 'Bearer $_token',
+              if (apiToken.isNotEmpty) 'Authorization': 'Bearer $apiToken',
             },
             body: jsonEncode({...body, 'today': dateKey(DateTime.now())}),
           )

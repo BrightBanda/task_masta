@@ -100,6 +100,13 @@ class TaskWidgetProvider : AppWidgetProvider() {
         }
         views.setOnClickPendingIntent(R.id.widget_add_button, activity(context, 0, add))
 
+        // AI icon opens the app straight to the assistant sheet.
+        val assistant = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_OPEN_ASSISTANT
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        views.setOnClickPendingIntent(R.id.widget_ai_button, activity(context, 2, assistant))
+
         // Anywhere else just opens the app.
         val open = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_MAIN

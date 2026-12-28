@@ -12,7 +12,20 @@
           "package_name": "com.hautek.easeout"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "674548662418-r5r3u074plv0ar3vu442n6mt1541dug9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hautek.easeout",
+            "certificate_hash": "2dee82ea8cf028224b7a7b94d9d1b538d09cf7db"
+          }
+        },
+        {
+          "client_id": "674548662418-1ahe2dh937ap56qcv41brcjm1t16lgq2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyByVJ_FB0k9gEN_DztiArmYGD9ZhfAtN9I"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "674548662418-1ahe2dh937ap56qcv41brcjm1t16lgq2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
