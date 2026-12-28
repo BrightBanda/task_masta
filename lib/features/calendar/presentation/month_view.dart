@@ -6,7 +6,14 @@ import '../../../core/dates.dart';
 import '../../tasks/domain/task_filters.dart';
 import 'event_block.dart';
 
-/// A clean grid with task bars, and the selected day's tasks underneath.
+/// Burnt-orange accent from the design (light / derived dark).
+const _accentLight = Color(0xFF9E5013);
+const _accentDark = Color(0xFFD98A4A);
+
+/// Dot colour on the selected (black) cell, from the design frames.
+const _selectedDot = Color(0xFFF0A04B);
+
+/// Tonal month grid with task dots, and the selected day's tasks below.
 class MonthView extends StatelessWidget {
   const MonthView({
     super.key,
@@ -25,14 +32,16 @@ class MonthView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final first = DateTime(selected.year, selected.month);
     final start = startOfWeek(first);
     final days = DateTime(selected.year, selected.month + 1, 0).day;
     final weeks = ((first.weekday - 1 + days) / 7).ceil();
     final onDay = tasks.where((t) => t.isOn(dateKey(selected))).toList();
+    final isToday = dateKey(selected) == dateKey(DateTime.now());
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
       children: [
         Row(
           children: [
@@ -41,44 +50,86 @@ class MonthView extends StatelessWidget {
                 child: Text(
                   name,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         for (var week = 0; week < weeks; week++)
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(child: _cell(context, addDays(start, week * 7 + i))),
-            ],
+          Padding(
+            padding: EdgeInsets.only(bottom: week == weeks - 1 ? 0 : 4),
+            child: Row(
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(child: _cell(context, addDays(start, week * 7 + i))),
+                ],
+              ],
+            ),
           ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                DateFormat('EEEE, d MMMM').format(selected),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ),
+            if (isToday)
+              Text(
+                'Today',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (var i = 0; i < onDay.length; i++)
+          EventBlock(
+            onDay[i],
+            showTime: true,
+            index: i,
+            onTap: () => onOpen(onDay[i]),
+          ),
+        if (onDay.isEmpty)
+          Text(
+            'No tasks on this date.',
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+        const SizedBox(height: 12),
+        Material(
+          color: scheme.primary,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: onAdd,
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      DateFormat('EEEE, d MMMM').format(selected),
-                      style: Theme.of(context).textTheme.titleSmall,
+                  Icon(Icons.add, size: 16, color: scheme.onPrimary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Add task on ${DateFormat('EEE, d MMM').format(selected)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onPrimary,
                     ),
-                  ),
-                  TextButton.icon(
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add'),
                   ),
                 ],
               ),
-              for (final t in onDay)
-                EventBlock(t, showTime: true, onTap: () => onOpen(t)),
-              if (onDay.isEmpty) const Text('Nothing on this day.'),
-            ],
+            ),
           ),
         ),
       ],
@@ -86,85 +137,90 @@ class MonthView extends StatelessWidget {
   }
 
   Widget _cell(BuildContext context, DateTime date) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = theme.brightness == Brightness.dark
+        ? _accentDark
+        : _accentLight;
     final key = dateKey(date);
-    final onDay = tasks.where((t) => t.isOn(key)).toList();
+    final count = tasks.where((t) => t.isOn(key)).length;
     final isSelected = key == dateKey(selected);
     final isToday = key == dateKey(DateTime.now());
     final inMonth = date.month == selected.month;
+    // One dot for a day with tasks, two for several; today keeps a
+    // single accent dot even when it has no tasks.
+    final dotCount = count == 0 ? (isToday ? 1 : 0) : (count > 1 ? 2 : 1);
+    final background = isSelected
+        ? scheme.primary
+        : inMonth
+        ? scheme.surfaceContainerLow
+        : Colors.transparent;
+    final numberColor = isSelected
+        ? scheme.onPrimary
+        : isToday
+        ? accent
+        : inMonth
+        ? scheme.onSurface
+        : scheme.onSurfaceVariant.withValues(alpha: 0.55);
 
-    return InkWell(
-      onTap: () => onSelect(date),
-      child: Semantics(
-        selected: isSelected,
-        child: Container(
-          // Room for two bars and "+N", which grows with the font size.
-          height: 58 + MediaQuery.textScalerOf(context).scale(16),
-          padding: const EdgeInsets.symmetric(horizontal: 1),
-          decoration: BoxDecoration(
-            color: isSelected ? scheme.surfaceContainerHighest : null,
-            border: Border(
-              top: BorderSide(color: scheme.outline.withValues(alpha: 0.5)),
-            ),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                margin: const EdgeInsets.symmetric(vertical: 2),
-                alignment: Alignment.center,
-                decoration: isToday
-                    ? BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      )
-                    : null,
-                child: Text(
-                  '${date.day}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isToday
-                        ? scheme.onPrimary
-                        : inMonth
-                        ? scheme.onSurface
-                        : scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                  ),
+    return Semantics(
+      selected: isSelected,
+      child: Container(
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onSelect(date),
+              child: SizedBox(
+                height: 52,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${date.day}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : isToday
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: numberColor,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    SizedBox(
+                      height: 5,
+                      child: dotCount > 0
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var d = 0; d < dotCount; d++) ...[
+                                  if (d > 0) const SizedBox(width: 3),
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? _selectedDot : accent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          : null,
+                    ),
+                  ],
                 ),
               ),
-              for (final t in onDay.take(2)) _bar(context, t),
-              if (onDay.length > 2)
-                Text(
-                  '+${onDay.length - 2}',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _bar(BuildContext context, Task task) {
-    final (background, foreground) = eventColors(context, task);
-    return Container(
-      width: double.infinity,
-      height: 13,
-      margin: const EdgeInsets.only(bottom: 1),
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Text(
-        task.title,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.clip,
-        style: TextStyle(fontSize: 9, height: 1.35, color: foreground),
       ),
     );
   }

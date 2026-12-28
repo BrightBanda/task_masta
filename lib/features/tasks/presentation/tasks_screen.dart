@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/profile_screen.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/dates.dart';
 import '../../../core/widgets/common.dart';
 import '../application/task_providers.dart';
@@ -68,6 +69,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         : '${tab.label}  ${filterTasks(loaded, tab, now).length}';
 
     final visible = loaded == null ? null : filterTasks(loaded, _tab, now);
+    // Hide the section-header pill when the current tab is empty (the
+    // inline empty state keeps its own button); show it while
+    // loading/error or when tasks exist, matching the Inbox precedent.
+    final showHeaderNewTask =
+        !(tasks is AsyncData<List<Task>> &&
+            loaded != null &&
+            visible != null &&
+            visible.isEmpty);
     final total = visible?.length ?? 0;
     final done = visible?.where((t) => t.isDone).length ?? 0;
     final todayKey = dateKey(now);
@@ -158,7 +167,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 ),
               ),
             ),
-            _NewTaskPill(onTap: _openNewTask),
+            if (showHeaderNewTask) _NewTaskPill(onTap: _openNewTask),
           ],
         ),
         const SizedBox(height: 12),
