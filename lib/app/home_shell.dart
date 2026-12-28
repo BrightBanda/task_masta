@@ -157,6 +157,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
 /// Floating destination pill: 60px tall, fully rounded, three equal
 /// icon-only slots with a burnt-orange dot under the active icon.
+///
+/// Icons are the nearest Material substitutes for the design's Lucide
+/// glyphs (list-checks / inbox / calendar): no Lucide set ships with
+/// material_ui and flutter_svg is not a dependency, so swap these for
+/// lucide_icons if that dependency is ever approved.
 class _NavPill extends StatelessWidget {
   const _NavPill({required this.selectedIndex, required this.onSelect});
 
@@ -176,6 +181,7 @@ class _NavPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
+        border: Border.all(color: scheme.outline, width: 1),
         borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
@@ -191,7 +197,7 @@ class _NavPill extends StatelessWidget {
         children: [
           Expanded(
             child: _NavSlot(
-              icon: Icons.check_box_outlined,
+              icon: Icons.checklist_outlined,
               label: 'Tasks',
               selected: selectedIndex == 0,
               accent: accent,
@@ -209,7 +215,7 @@ class _NavPill extends StatelessWidget {
           ),
           Expanded(
             child: _NavSlot(
-              icon: Icons.calendar_today_outlined,
+              icon: Icons.calendar_month_outlined,
               label: 'Calendar',
               selected: selectedIndex == 2,
               accent: accent,

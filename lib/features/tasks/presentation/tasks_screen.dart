@@ -180,9 +180,11 @@ class _ProfileButton extends StatelessWidget {
       message: 'Profile',
       child: Material(
         color: scheme.surfaceContainerLow,
-        shape: const CircleBorder(),
+        shape: CircleBorder(side: BorderSide(color: scheme.outline, width: 1)),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: CircleBorder(
+            side: BorderSide(color: scheme.outline, width: 1),
+          ),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const ProfileScreen()),
@@ -214,15 +216,19 @@ class _CalendarButton extends StatelessWidget {
       message: 'Open calendar',
       child: Material(
         color: scheme.surfaceContainerLow,
-        shape: const CircleBorder(),
+        shape: CircleBorder(side: BorderSide(color: scheme.outline, width: 1)),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: CircleBorder(
+            side: BorderSide(color: scheme.outline, width: 1),
+          ),
           onTap: onTap,
           child: SizedBox(
             width: 40,
             height: 40,
             child: Icon(
-              Icons.calendar_today_outlined,
+              // Nearest Material substitute for the design's Lucide
+              // calendar glyph (no Lucide set / flutter_svg available).
+              Icons.calendar_month_outlined,
               size: 19,
               color: onTap == null
                   ? scheme.onSurfaceVariant.withValues(alpha: 0.5)

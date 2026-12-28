@@ -5,14 +5,16 @@ import 'package:material_ui/material_ui.dart';
 /// Light values are the verified design hexes. Dark values are derived
 /// warm greys (no verified dark hexes exist yet) so other screens keep
 /// separating surfaces without a redesign pass.
+/// Deeper cream background (#EDE8E1) under brighter warm-paper cards
+/// (#FFFCF7) gives clear tonal separation instead of a near-white wash.
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   Color pick(int light, int night) => Color(dark ? night : light);
 
   final text = pick(0xFF191817, 0xFFF2EFE9);
   final muted = pick(0xFF5F5A55, 0xFFB8B0A6);
-  final background = pick(0xFFF2EFE9, 0xFF171512);
-  final card = pick(0xFFFBF8F3, 0xFF292522);
+  final background = pick(0xFFEDE8E1, 0xFF171512);
+  final card = pick(0xFFFFFCF7, 0xFF292522);
   // Burnt-orange tint surface in light mode; warm brown-grey in dark.
   final secondary = pick(0xFFFBEEDD, 0xFF3A2F24);
   // Very subtle hairline so dark surfaces still separate; the design
