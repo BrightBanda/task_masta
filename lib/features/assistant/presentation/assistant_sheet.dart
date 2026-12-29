@@ -13,6 +13,15 @@ import '../domain/proposal.dart';
 import 'operation_list.dart';
 import 'prompt_suggestions.dart';
 
+/// Burnt-orange tint / field colours from the design (light / derived dark),
+/// matching tasks_screen.dart / task_card.dart / note_editor.dart.
+const _accentLight = Color(0xFF9E5013);
+const _accentDark = Color(0xFFD98A4A);
+const _tintLight = Color(0xFFFBEEDD);
+const _tintDark = Color(0xFF3A2F24);
+const _fieldBgLight = Color(0xFFF2EFE9);
+const _fieldBgDark = Color(0xFF3E3832);
+
 Future<void> showAssistantSheet(BuildContext context) => showFormSheet(
   context,
   const FractionallySizedBox(heightFactor: 0.92, child: _AssistantChat()),
@@ -190,7 +199,11 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _accentDark : _accentLight;
+    final tint = dark ? _tintDark : _tintLight;
     final state = ref.watch(assistantControllerProvider);
     final controller = ref.read(assistantControllerProvider.notifier);
     final messages = ref.watch(chatMessagesProvider).value ?? const [];
@@ -199,36 +212,81 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     // Newest first, because the list is reversed to stay at the bottom.
     final entries = <Widget>[
       if (state.busy)
-        const Padding(
-          padding: EdgeInsets.all(8),
-          child: LinearProgressIndicator(),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: _ThinkingDots(),
+          ),
         ),
       if (state.error != null)
         Text(state.error!, style: TextStyle(color: scheme.error)),
-      if (proposal != null) ...[
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: state.busy ? null : controller.reject,
-                child: const Text('Reject'),
+      if (proposal != null)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_awesome, size: 16, color: accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Proposed changes',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                onPressed: state.busy ? null : () => _apply(proposal),
-                child: const Text('Apply'),
+              const SizedBox(height: 4),
+              Text(
+                'Nothing changes until you apply.',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              OperationList(proposal.operations),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: state.busy ? null : controller.reject,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: scheme.onSurface,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: StadiumBorder(
+                          side: BorderSide(color: scheme.onSurface, width: 1.5),
+                        ),
+                      ),
+                      child: const Text('Reject'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: state.busy ? null : () => _apply(proposal),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        OperationList(proposal.operations),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 6),
-          child: Text('Proposed changes. Nothing changes until you apply.'),
-        ),
-      ],
       for (final m in messages.reversed)
         Align(
           alignment: m.role == ChatRole.user
@@ -237,49 +295,103 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 320),
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: m.role == ChatRole.user
-                  ? scheme.surfaceContainerHighest
-                  : null,
-              border: Border.all(color: scheme.outline),
-              borderRadius: BorderRadius.circular(8),
+                  ? scheme.primary
+                  : scheme.surfaceContainerLow,
+              border: Border.all(
+                color: m.role == ChatRole.user
+                    ? scheme.primary
+                    : scheme.outline,
+              ),
+              borderRadius: BorderRadius.circular(18),
             ),
-            child: Text(m.content),
+            child: Text(
+              m.content,
+              style: TextStyle(
+                color: m.role == ChatRole.user
+                    ? scheme.onPrimary
+                    : scheme.onSurface,
+              ),
+            ),
           ),
         ),
     ];
 
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: scheme.outline),
+    );
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Expanded(
-                child: ScreenHeader(
-                  'AI Assistant',
-                  'Ask about your tasks, or tell me what to change.',
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 19,
+                  color: scheme.onPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AI Assistant',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ask about your tasks, or tell me what to change.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (messages.isNotEmpty)
-                TextButton.icon(
+                TextButton(
                   onPressed: state.busy ? null : controller.clearChat,
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('Clear'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('Clear'),
                 ),
             ],
           ),
-          const Divider(),
+          const SizedBox(height: 12),
           Expanded(
             child: entries.isEmpty
                 ? const Center(child: EmptyState('No conversation yet.'))
                 : ListView(reverse: true, children: entries),
           ),
+          const SizedBox(height: 8),
           PromptSuggestions(enabled: !state.busy, onSelected: _suggest),
+          const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: TextField(
@@ -290,6 +402,15 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
                     hintText: 'Ask about your tasks…',
+                    filled: true,
+                    fillColor: dark ? _fieldBgDark : _fieldBgLight,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    border: fieldBorder,
+                    enabledBorder: fieldBorder,
+                    focusedBorder: fieldBorder,
                     suffixIcon: _isListening
                         ? IconButton(
                             tooltip: 'Stop listening',
@@ -305,14 +426,107 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: 'Send',
-                onPressed: state.busy ? null : () => _send(),
-                icon: const Icon(Icons.arrow_upward),
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton.filled(
+                  tooltip: 'Send',
+                  onPressed: state.busy ? null : () => _send(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                  ),
+                  icon: const Icon(Icons.arrow_upward, size: 20),
+                ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Native pulsing thinking dots in a tint pill, shown while busy.
+///
+/// Mirrors the planned thinking-dots Lottie (wired up in a later phase);
+/// respects reduced motion by staying static. The controller is disposed
+/// with the widget.
+class _ThinkingDots extends StatefulWidget {
+  const _ThinkingDots();
+
+  @override
+  State<_ThinkingDots> createState() => _ThinkingDotsState();
+}
+
+class _ThinkingDotsState extends State<_ThinkingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  var _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!MediaQuery.of(context).disableAnimations) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _dot(int index, Color accent) {
+    final phase = (_controller.value + index / 3) % 1;
+    final wave = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+    return Opacity(
+      opacity: 0.35 + 0.65 * wave,
+      child: Transform.scale(
+        scale: 0.75 + 0.5 * wave,
+        child: Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _accentDark : _accentLight;
+    final tint = dark ? _tintDark : _tintLight;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final dots = <Widget>[];
+          for (var i = 0; i < 3; i++) {
+            if (i > 0) dots.add(const SizedBox(width: 4));
+            dots.add(_dot(i, accent));
+          }
+          return Row(mainAxisSize: MainAxisSize.min, children: dots);
+        },
       ),
     );
   }

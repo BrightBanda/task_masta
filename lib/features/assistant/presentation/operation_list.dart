@@ -5,6 +5,13 @@ import 'package:intl/intl.dart';
 import '../../tasks/application/task_providers.dart';
 import '../domain/proposal.dart';
 
+/// Burnt-orange accent / danger tint from the design (light / derived dark),
+/// matching tasks_screen.dart / task_card.dart.
+const _accentLight = Color(0xFF9E5013);
+const _accentDark = Color(0xFFD98A4A);
+const _dangerTintLight = Color(0xFFFDECEA);
+const _dangerTintDark = Color(0xFF3A2422);
+
 /// Plain-language preview of each change, shown before anything is saved.
 class OperationList extends ConsumerWidget {
   const OperationList(this.operations, {super.key});
@@ -43,18 +50,57 @@ class OperationList extends ConsumerWidget {
       DeleteAllTasks() => 'Delete ALL tasks (${titles.length})',
     };
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _accentDark : _accentLight;
+    final dangerTint = dark ? _dangerTintDark : _dangerTintLight;
+
+    ({IconData icon, bool danger}) glyph(Operation op) => switch (op) {
+      CreateTask() => (icon: Icons.add, danger: false),
+      CompleteTask() => (icon: Icons.check, danger: false),
+      UpdateTask() => (icon: Icons.edit_outlined, danger: false),
+      DeleteTask() => (icon: Icons.delete_outline, danger: true),
+      DeleteAllTasks() => (icon: Icons.delete_outline, danger: true),
+    };
+
+    final rows = <Widget>[];
+    for (var i = 0; i < operations.length; i++) {
+      final op = operations[i];
+      final g = glyph(op);
+      if (i > 0) rows.add(const SizedBox(height: 8));
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: g.danger ? dangerTint : scheme.surfaceContainerLow,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                g.icon,
+                size: 13,
+                color: g.danger ? scheme.error : accent,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                describe(op),
+                style: TextStyle(fontSize: 13, color: scheme.onSurface),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final op in operations)
-          Card(
-            margin: const EdgeInsets.only(bottom: 6),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(describe(op)),
-            ),
-          ),
-      ],
+      children: rows,
     );
   }
 }
