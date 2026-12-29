@@ -1,6 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Burnt-orange tint pill from the design (light / derived dark),
+/// matching tasks_screen.dart / task_card.dart.
+const _accentLight = Color(0xFF9E5013);
+const _accentDark = Color(0xFFD98A4A);
+const _tintLight = Color(0xFFFBEEDD);
+const _tintDark = Color(0xFF3A2F24);
+const _tintTextLight = Color(0xFF7C3E0E);
+const _tintTextDark = Color(0xFFE8B07D);
 
 /// Tapping one fills the text box.
 const _prompts = [
@@ -50,7 +59,11 @@ class _PromptSuggestionsState extends State<PromptSuggestions> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _accentDark : _accentLight;
+    final tint = dark ? _tintDark : _tintLight;
+    final tintText = dark ? _tintTextDark : _tintTextLight;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 400),
       child: Row(
@@ -60,22 +73,20 @@ class _PromptSuggestionsState extends State<PromptSuggestions> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: TextButton(
+                child: TextButton.icon(
                   onPressed: widget.enabled
                       ? () => widget.onSelected(_prompts[i])
                       : null,
                   style: TextButton.styleFrom(
-                    foregroundColor: scheme.onSurfaceVariant.withValues(
-                      alpha: 0.65,
-                    ),
+                    foregroundColor: tintText,
+                    backgroundColor: tint,
+                    disabledForegroundColor: tintText.withValues(alpha: 0.55),
+                    disabledBackgroundColor: tint,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: StadiumBorder(
-                      side: BorderSide(
-                        color: scheme.outline.withValues(alpha: 0.6),
-                      ),
-                    ),
+                    shape: const StadiumBorder(),
                   ),
-                  child: Text(
+                  icon: Icon(Icons.auto_awesome, size: 14, color: accent),
+                  label: Text(
                     _prompts[i],
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

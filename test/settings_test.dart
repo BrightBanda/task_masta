@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -95,65 +95,72 @@ void main() {
     await tester.runAsync(db.close);
   });
 
-  testWidgets('push notifications toggle registers and unregisters the device', (
-    tester,
-  ) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    final push = _FakePushService();
-    final requests = <String>[];
-    final api = NotificationsApi(
-      MockClient((request) async {
-        requests.add(request.url.path);
-        if (request.url.path.endsWith('/test')) {
-          return http.Response(
-            jsonEncode({'sent': 1, 'failed': 0, 'detail': ''}),
-            200,
-          );
-        }
-        return http.Response(jsonEncode({'registered': true}), 200);
-      }),
-    );
+  testWidgets(
+    'push notifications toggle registers and unregisters the device',
+    (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final push = _FakePushService();
+      final requests = <String>[];
+      final api = NotificationsApi(
+        MockClient((request) async {
+          requests.add(request.url.path);
+          if (request.url.path.endsWith('/test')) {
+            return http.Response(
+              jsonEncode({'sent': 1, 'failed': 0, 'detail': ''}),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'registered': true}), 200);
+        }),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          pushServiceProvider.overrideWithValue(push),
-          notificationsApiProvider.overrideWithValue(api),
-        ],
-        child: const TaskMastaApp(),
-      ),
-    );
-    await _settle(tester);
-    await tester.tap(find.byTooltip('Profile'));
-    await _settle(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            pushServiceProvider.overrideWithValue(push),
+            notificationsApiProvider.overrideWithValue(api),
+          ],
+          child: const TaskMastaApp(),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Profile'));
+      await _settle(tester);
 
-    expect(find.text('Push notifications'), findsOneWidget);
-    expect(find.text('Off — enable to receive alerts on this device'), findsOneWidget);
-    expect(find.text('Send test notification'), findsNothing);
+      expect(find.text('Push notifications'), findsOneWidget);
+      expect(
+        find.text('Off — enable to receive alerts on this device'),
+        findsOneWidget,
+      );
+      expect(find.text('Send test notification'), findsNothing);
 
-    await tester.tap(find.byType(Switch));
-    await _settle(tester);
+      await tester.tap(find.byType(Switch));
+      await _settle(tester);
 
-    expect(push.permissionRequested, isTrue);
-    expect(push.started, isTrue);
-    expect(requests, contains('/api/v1/notifications/register'));
-    expect(find.text('Send test notification'), findsOneWidget);
+      expect(push.permissionRequested, isTrue);
+      expect(push.started, isTrue);
+      expect(requests, contains('/api/v1/notifications/register'));
+      expect(find.text('Send test notification'), findsOneWidget);
 
-    await tester.tap(find.text('Send test notification'));
-    await _settle(tester);
-    expect(find.text('Test notification sent to 1 device.'), findsOneWidget);
+      await tester.tap(find.text('Send test notification'));
+      await _settle(tester);
+      expect(find.text('Test notification sent to 1 device.'), findsOneWidget);
 
-    await tester.tap(find.byType(Switch));
-    await _settle(tester);
-    expect(push.stopped, isTrue);
-    expect(requests, contains('/api/v1/notifications/unregister'));
-    expect(find.text('Off — enable to receive alerts on this device'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await _settle(tester);
+      expect(push.stopped, isTrue);
+      expect(requests, contains('/api/v1/notifications/unregister'));
+      expect(
+        find.text('Off — enable to receive alerts on this device'),
+        findsOneWidget,
+      );
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.runAsync(db.close);
-  });
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(db.close);
+    },
+  );
 
   testWidgets('a denied permission leaves push notifications off', (
     tester,
@@ -176,9 +183,14 @@ void main() {
     await _settle(tester);
 
     expect(push.started, isFalse);
-    expect(find.text('Off — enable to receive alerts on this device'), findsOneWidget);
     expect(
-      find.text('Notifications are blocked. Allow them in your device settings.'),
+      find.text('Off — enable to receive alerts on this device'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Notifications are blocked. Allow them in your device settings.',
+      ),
       findsOneWidget,
     );
 
