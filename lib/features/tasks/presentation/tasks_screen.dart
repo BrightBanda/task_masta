@@ -77,19 +77,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             loaded != null &&
             visible != null &&
             visible.isEmpty);
-    final total = visible?.length ?? 0;
-    final done = visible?.where((t) => t.isDone).length ?? 0;
-    final todayKey = dateKey(now);
-    final overdue =
-        visible
-            ?.where(
-              (t) =>
-                  !t.isDone &&
-                  t.primaryDay != null &&
-                  t.primaryDay!.compareTo(todayKey) < 0,
-            )
-            .length ??
-        0;
+    final progress = todayProgress(loaded ?? const [], now);
 
     final List<Widget> content;
     if (tasks.isLoading && loaded == null) {
@@ -130,9 +118,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           ),
         ),
         _InsightCard(
-          done: done,
-          total: total,
-          overdue: overdue,
+          done: progress.done,
+          total: progress.total,
+          overdue: progress.overdue,
           accent: accent,
         ),
         const SizedBox(height: 16),
@@ -250,7 +238,7 @@ class _CalendarButton extends StatelessWidget {
   }
 }
 
-/// Progress summary computed from the current tab's filtered list.
+/// Summary of [todayProgress].
 class _InsightCard extends StatelessWidget {
   const _InsightCard({
     required this.done,
@@ -328,6 +316,8 @@ class _InsightCard extends StatelessWidget {
                 : const Duration(milliseconds: 600),
             curve: Curves.easeOut,
             builder: (context, value, _) => Container(
+              // Full width, or the track shrinks to the filled part.
+              width: double.infinity,
               height: 8,
               decoration: BoxDecoration(
                 color: track,

@@ -48,8 +48,7 @@ class TaskCard extends ConsumerWidget {
         ? scheme.error
         : scheme.onSurface;
 
-    final card = Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    final surface = Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
@@ -223,6 +222,26 @@ class TaskCard extends ConsumerWidget {
       ),
     );
 
+    final card = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Dismissible(
+        key: ValueKey('swipe-${task.id}'),
+        // Done tasks are reopened with the checkbox, not by a stray swipe.
+        direction: task.isDone
+            ? DismissDirection.none
+            : DismissDirection.horizontal,
+        // Completing keeps the task, so the card slides back. Tabs that hide
+        // done tasks drop it when the list updates.
+        confirmDismiss: (_) async {
+          await repository.setCompleted(task.id, true);
+          return false;
+        },
+        background: _SwipeBackground(accent, Alignment.centerLeft),
+        secondaryBackground: _SwipeBackground(accent, Alignment.centerRight),
+        child: surface,
+      ),
+    );
+
     // Light stagger fade+rise on entrance. Reduced motion skips it.
     if (MediaQuery.of(context).disableAnimations) return card;
     final delayMs = (index.clamp(0, 6) * 40).toInt();
@@ -282,6 +301,25 @@ class TaskCard extends ConsumerWidget {
     }
     return parts.join(' · ');
   }
+}
+
+/// Shown behind a card while it is swiped.
+class _SwipeBackground extends StatelessWidget {
+  const _SwipeBackground(this.color, this.alignment);
+
+  final Color color;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: alignment,
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: const Icon(Icons.check, color: Colors.white),
+  );
 }
 
 /// Circular checkbox whose checkmark scales/fades in on toggle.

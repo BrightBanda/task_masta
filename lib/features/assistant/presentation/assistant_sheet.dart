@@ -12,6 +12,7 @@ import '../data/chat_table.dart';
 import '../domain/proposal.dart';
 import 'operation_list.dart';
 import 'prompt_suggestions.dart';
+import 'voice_wave.dart';
 
 /// Burnt-orange tint / field colours from the design (light / derived dark),
 /// matching tasks_screen.dart / task_card.dart / note_editor.dart.
@@ -37,7 +38,13 @@ class _AssistantChat extends ConsumerStatefulWidget {
 class _AssistantChatState extends ConsumerState<_AssistantChat> {
   final _input = TextEditingController();
   final stt.SpeechToText _speech = stt.SpeechToText();
+  final _soundLevel = ValueNotifier<double>(0);
   bool _isListening = false;
+  String? _voiceError;
+
+  /// Changes on each listen and send, so late words from an ended session
+  /// cannot refill the box.
+  int _speechSession = 0;
 
   @override
   void initState() {
@@ -50,6 +57,8 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
 
   @override
   void dispose() {
+    unawaited(_speech.cancel());
+    _soundLevel.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -57,40 +66,82 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
   Future<void> _toggleListening() async {
     if (_isListening) {
       await _speech.stop();
-      setState(() => _isListening = false);
+      _stopListening();
       return;
     }
 
-    final available = await _speech.initialize(
-      onStatus: (status) {
-        if (status == 'done' || status == 'notPermanent') {
-          setState(() => _isListening = false);
-        }
-      },
-      onError: (error) {
-        setState(() => _isListening = false);
-      },
-    );
-    if (!available) {
-      return;
-    }
+    setState(() => _voiceError = null);
+    try {
+      final available = await _speech.initialize();
+      if (!mounted) return;
+      if (!available) {
+        _showVoiceError(
+          'Voice input is unavailable. Check that the microphone is allowed '
+          'for TaskMasta and that a speech service is installed.',
+        );
+        return;
+      }
+      // The plugin is a singleton and ignores callbacks passed to later
+      // initialize calls, so point it at this sheet each time.
+      _speech.statusListener = (status) {
+        if (status != stt.SpeechToText.listeningStatus) _stopListening();
+      };
+      _speech.errorListener = (error) {
+        if (!mounted) return;
+        _stopListening();
+        _showVoiceError(switch (error.errorMsg) {
+          'error_no_match' ||
+          'error_speech_timeout' => "Didn't catch that. Try again.",
+          'error_network' || 'error_network_timeout' =>
+            'Voice input needs an internet connection.',
+          'error_permission' => 'Allow the microphone to use voice input.',
+          _ => 'Voice input stopped. Try again.',
+        });
+      };
 
-    setState(() => _isListening = true);
-    _speech.listen(
-      onResult: (result) =>
-          setState(() => _input.text = result.recognizedWords),
-      listenOptions: stt.SpeechListenOptions(
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
-        partialResults: true,
-      ),
-    );
+      // Speech is added after anything already typed.
+      final typed = _input.text.trimRight();
+      final session = ++_speechSession;
+      _soundLevel.value = 0;
+      setState(() => _isListening = true);
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted || session != _speechSession) return;
+          final words = result.recognizedWords;
+          if (words.isEmpty) return;
+          _suggest(typed.isEmpty ? words : '$typed $words');
+        },
+        onSoundLevelChange: (level) {
+          if (mounted) _soundLevel.value = normaliseSoundLevel(level);
+        },
+        listenOptions: stt.SpeechListenOptions(
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 3),
+          partialResults: true,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _stopListening();
+      _showVoiceError('Could not start voice input.');
+    }
   }
+
+  void _stopListening() {
+    if (mounted && _isListening) setState(() => _isListening = false);
+  }
+
+  void _showVoiceError(String message) => setState(() => _voiceError = message);
 
   Future<void> _send() async {
     if (ref.read(assistantControllerProvider).busy) return;
     final text = _input.text.trim();
     if (text.isEmpty) return;
+    _speechSession++;
+    if (_isListening) {
+      unawaited(_speech.cancel());
+      _stopListening();
+    }
 
     final controller = ref.read(assistantControllerProvider.notifier);
 
@@ -388,7 +439,32 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                 : ListView(reverse: true, children: entries),
           ),
           const SizedBox(height: 8),
-          PromptSuggestions(enabled: !state.busy, onSelected: _suggest),
+          if (_isListening)
+            Row(
+              children: [
+                Text(
+                  'Listening…',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: VoiceWave(level: _soundLevel, color: accent),
+                ),
+              ],
+            )
+          else
+            PromptSuggestions(enabled: !state.busy, onSelected: _suggest),
+          if (_voiceError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _voiceError!,
+              style: TextStyle(fontSize: 12, color: scheme.error),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

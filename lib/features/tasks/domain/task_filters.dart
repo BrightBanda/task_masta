@@ -26,6 +26,30 @@ extension TaskDates on Task {
   bool get isUnscheduled => dueDate == null && scheduledAt == null;
 }
 
+/// Progress through today's work, whichever tab is open.
+///
+/// Overdue tasks finished today count as done; they leave the Today list, but
+/// finishing one must not shrink the total. There is no completion date, so
+/// the last change stands in for it.
+({int done, int total, int overdue}) todayProgress(
+  List<Task> tasks,
+  DateTime now,
+) {
+  final today = dateKey(now);
+  bool late(Task t) => (t.primaryDay?.compareTo(today) ?? 0) < 0;
+  final open = filterTasks(tasks, TaskTab.today, now).where((t) => !t.isDone);
+  final done = tasks.where(
+    (t) =>
+        t.isDone &&
+        (t.isOn(today) || (late(t) && dateKey(t.updatedAt) == today)),
+  );
+  return (
+    done: done.length,
+    total: done.length + open.length,
+    overdue: open.where(late).length,
+  );
+}
+
 List<Task> filterTasks(List<Task> tasks, TaskTab tab, DateTime now) {
   final today = dateKey(now);
   bool matches(Task t) => switch (tab) {
